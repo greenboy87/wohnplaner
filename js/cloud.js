@@ -6,7 +6,7 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.13.0/firebase-app.js';
 import { getDatabase, ref, get, set, update, remove } from 'https://www.gstatic.com/firebasejs/10.13.0/firebase-database.js';
 import {
-  getAuth, onAuthStateChanged, signInWithPopup, signInWithRedirect, GoogleAuthProvider, signOut,
+  getAuth, onAuthStateChanged, signInWithPopup, GoogleAuthProvider, signOut,
   setPersistence, browserLocalPersistence,
 } from 'https://www.gstatic.com/firebasejs/10.13.0/firebase-auth.js';
 
@@ -40,9 +40,14 @@ const Cloud = {
   },
   async anmelden() {
     const p = new GoogleAuthProvider();
+    // Nur Popup: Die Umleitung (signInWithRedirect) scheitert in Safari, weil
+    // github.io und firebaseapp.com getrennten Speicher haben ("missing initial state").
+    p.setCustomParameters({ prompt: 'select_account' });
     try { await signInWithPopup(auth, p); }
     catch (e) {
-      if (e && /popup/i.test(e.code || '')) return signInWithRedirect(auth, p);
+      const c = (e && e.code) || '';
+      if (c === 'auth/popup-blocked') throw new Error('Popup blockiert – bitte Popups für diese Seite erlauben und nochmal tippen.');
+      if (c === 'auth/popup-closed-by-user' || c === 'auth/cancelled-popup-request') throw new Error('Anmeldung abgebrochen.');
       throw e;
     }
   },
