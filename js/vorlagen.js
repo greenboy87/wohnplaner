@@ -555,6 +555,8 @@
   };
 
   Z.geraet = (w, h, f) => rr(-w / 2, -h / 2, w, h, 2, f) + rr(-w / 2 + 3, -h / 2 + 3, w - 6, h - 6, 2, hell(f, .2)) + linie(-w / 2 + 4, h / 2 - 3, w / 2 - 4, h / 2 - 3, dunkel(f, .4), 2);
+  // French-Door-Kühlschrank von oben: zwei Türen vorne, Teilung in der Mitte
+  Z.kuehlFD = (w, h, f) => Z.geraet(w, h, f) + linie(0, h / 2 - 12, 0, h / 2 - 3, hell(f, .5), 1);
   Z.herd = (w, h, f) => {
     let s = rr(-w / 2, -h / 2, w, h, 2, '#2a2a2a');
     [[-.25, -.25], [.25, -.25], [-.25, .2], [.25, .2]].forEach(([x, y]) => s += `<circle cx="${x * w}" cy="${y * h}" r="${w * .15}" fill="none" stroke="#777" stroke-width="1" vector-effect="non-scaling-stroke"/>`);
@@ -679,6 +681,7 @@
       ['Drahtstuhl', 'drahtstuhl', 44, 47, '#a9afb6', 0],
       ['Küchenzeile 270', 'kueche', 270, 60, '#f1f1ef', 120],
       ['Kühlschrank', 'geraet', 60, 65, '#e3e5e8', 90],
+      ['Haier HCW99F18DHMB French Door', 'kuehlFD', 90.5, 73.8, '#232425', 90, { link: 'https://www.mediamarkt.de/de/product/_haier-hcw-99-f-18-dhmb-3034427.html', notiz: 'Haier HCW99F18DHMB (French Door, schwarz): 905 B × 738 T × 1.825 H mm. Zwei Türen oben, zwei Schubladen unten. Freifläche vorne = Platz zum Öffnen der Türen und Schubladen.' }],
       ['Herd', 'herd', 60, 60, '#2a2a2a', 90],
       ['Spülmaschine', 'geraet', 60, 60, '#d9dcdf', 90],
       ['Kücheninsel', 'tisch', 120, 80, '#e7e3dc', 90],
