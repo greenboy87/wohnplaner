@@ -202,6 +202,8 @@
       const id = uid();
       bildRegistrieren(id, b.url);
       await IDB.put(id, b.url);
+      // Während des Verkleinerns kann ein Cloud-Stand die Objekte ersetzt haben → frisch holen
+      it = finde(it.id) || it;
       it.fotoBild = id;
       aenderung(); inspektor();
       bildHochladen(id);
