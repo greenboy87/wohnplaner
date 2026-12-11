@@ -97,6 +97,7 @@ body.werkzeug-mass #plan { cursor: crosshair; }
 .feld input:not([type=color]):not([type=range]):not([type=checkbox]), .feld select, .feld textarea { width: 100%; padding: 6px 8px; border: 1px solid var(--linie); border-radius: 7px; background: #fff; }
 .feld input[type=range] { width: 100%; }
 .reihe { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.reihe.drei { grid-template-columns: 1fr 1fr 1fr; }
 .check { display: flex; gap: 6px; align-items: center; margin: 4px 0 10px; font-size: 13px; }
 .knoepfe { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
 .knoepfe.klein button { padding: 5px 8px; font-size: 12.5px; }

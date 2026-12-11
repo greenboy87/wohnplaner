@@ -8,6 +8,10 @@
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const fmtM = cm => (cm / 100).toFixed(2).replace('.', ',');
   const fmtCm = cm => (Math.round(cm * 10) / 10).toString().replace('.', ',');
+  // Höhe: aus dem Feld, sonst aus der Notiz („… × 191 H cm“ / „Höhe 70 cm“)
+  const hoeheAusText = t => { const m = String(t || '').match(/(\d+(?:[.,]\d+)?)\s*H\s*cm/) || String(t || '').match(/Höhe\s*(\d+(?:[.,]\d+)?)\s*cm/); return m ? parseFloat(m[1].replace(',', '.')) : 0; };
+  const hoeheVon = i => i.hoehe || hoeheAusText(i.notiz);
+  const massTxt = (w, h, hoe) => `${fmtCm(w)} × ${fmtCm(h)}${hoe ? ' × ' + fmtCm(hoe) : ''}`;
   const rad = d => d * Math.PI / 180;
 
   // ---------- Grundriss in cm ----------
@@ -58,7 +62,9 @@
   }
   function vorlageItem(v, x, y) {
     const [name, zeichnung, w, h, farbe, zone, extra] = v;
-    return Object.assign({ id: uid(), name, zeichnung, w, h, farbe, zone: zone || 0, x, y, rot: 0, deckkraft: 1, ebene: 'moebel' }, JSON.parse(JSON.stringify(extra || {})));
+    const it = Object.assign({ id: uid(), name, zeichnung, w, h, farbe, zone: zone || 0, x, y, rot: 0, deckkraft: 1, ebene: 'moebel' }, JSON.parse(JSON.stringify(extra || {})));
+    if (!it.hoehe && hoeheAusText(it.notiz)) it.hoehe = hoeheAusText(it.notiz);
+    return it;
   }
   function startSetup() {
     const s = neuesSetup('Variante 1');
@@ -511,7 +517,7 @@
       const bild = Math.min(i.w, i.h) * zoom;
       if (bild < 26) return;
       const fs = px(Math.min(11, Math.max(8.5, bild / 5)));
-      const zeile2 = `${fmtCm(i.w)} × ${fmtCm(i.h)}`;
+      const zeile2 = massTxt(i.w, i.h, hoeheVon(i));
       const name = i.name.length > 28 ? i.name.slice(0, 26) + '…' : i.name;
       const passtName = i.w * zoom > name.length * 6.2 || i.h * zoom > name.length * 6.2;
       if (passtName && bild > 40) z += textLabel(i.x, i.y - fs * .65, name, fs, '#1d1d1d', 0, true) + textLabel(i.x, i.y + fs * .65, zeile2, fs * .92, '#1d1d1d', 0, true);
@@ -932,9 +938,10 @@
       <div class="kopf"><h3>${esc(it.zeichnung === 'bild' ? 'Bild' : 'Möbel')}</h3><button class="x" data-a="zu">✕</button></div>
       ${it.zeichnung !== 'bild' ? fotoBlock(it) : ''}
       ${feld('Name', `<input id="i-name" value="${esc(it.name)}">`)}
-      <div class="reihe">
+      <div class="reihe ${it.zeichnung === 'bild' ? '' : 'drei'}">
         ${feld('Breite (cm)', `<input id="i-w" type="number" step="0.5" min="1" value="${it.w}">`)}
         ${feld('Tiefe (cm)', `<input id="i-h" type="number" step="0.5" min="1" value="${it.h}">`)}
+        ${it.zeichnung === 'bild' ? '' : feld('Höhe (cm)', `<input id="i-hoehe" type="number" step="0.5" min="0" value="${hoeheVon(it) || ''}" placeholder="?">`)}
       </div>
       ${it.zeichnung === 'bild' ? `<label class="check"><input type="checkbox" id="i-lock" ${it.seitenLock ? 'checked' : ''}> Seitenverhältnis beibehalten</label>` : ''}
       ${L_ ? `<div class="reihe">${feld('Tiefe Rücken (cm)', `<input id="i-tiefe" type="number" step="0.5" value="${it.tiefe || 90}">`)}${feld('Breite Liegeteil', `<input id="i-chaise" type="number" step="0.5" value="${it.chaise || 95}">`)}</div>` : ''}
@@ -1003,6 +1010,7 @@
       case 'i-w': if (n > 0) { const h = it.seitenLock ? Math.round(n * it.h / it.w * 10) / 10 : it.h; groesseSetzen(it, n, h); if (it.seitenLock) $('#i-h').value = it.h; } break;
       case 'i-h': if (n > 0) { const w = it.seitenLock ? Math.round(n * it.w / it.h * 10) / 10 : it.w; groesseSetzen(it, w, n); if (it.seitenLock) $('#i-w').value = it.w; } break;
       case 'i-tiefe': if (n > 0) it.tiefe = n; break;
+      case 'i-hoehe': if (n > 0) it.hoehe = n; else delete it.hoehe; break;
       case 'i-chaise': if (n > 0) it.chaise = n; break;
       case 'i-rot': if (!isNaN(n)) it.rot = ((n % 360) + 360) % 360; break;
       case 'i-zone': it.zone = Math.max(0, n || 0); break;
@@ -1062,8 +1070,9 @@
     return `<svg viewBox="${-m / 2} ${-m / 2} ${m} ${m}" class="vs">${inner}</svg>`;
   }
   function eintragHTML(v, key) {
-    const [name, , w, h] = v;
-    return `<button class="vorlage" data-key="${key}" title="${esc(name)}">${vorschau(v)}<span class="vn">${esc(name)}</span><span class="vm">${fmtCm(w)} × ${fmtCm(h)}</span></button>`;
+    const [name, , w, h, , , ex] = v;
+    const hoe = (ex && ex.hoehe) || hoeheAusText(ex && ex.notiz);
+    return `<button class="vorlage" data-key="${key}" title="${esc(name)}">${vorschau(v)}<span class="vn">${esc(name)}</span><span class="vm">${massTxt(w, h, hoe)}</span></button>`;
   }
   let bibIndex = {};
   function bibliothek() {
@@ -1196,9 +1205,9 @@
     let summe = 0;
     const zeilen = items.map(i => {
       const r = raumBei(i.x, i.y); if (i.preis) summe += i.preis;
-      return `<tr><td>${esc(i.name)}${i.notiz ? `<div class="klein">${esc(i.notiz)}</div>` : ''}</td><td>${fmtCm(i.w)} × ${fmtCm(i.h)}</td><td>${r ? esc(raumName(r)) : '–'}</td><td>${esc(i.status || '')}</td><td class="r">${i.preis ? i.preis.toLocaleString('de-DE') + ' €' : ''}</td><td>${i.link ? `<a href="${esc(i.link)}" target="_blank" rel="noopener">Link</a>` : ''}</td></tr>`;
+      return `<tr><td>${esc(i.name)}${i.notiz ? `<div class="klein">${esc(i.notiz)}</div>` : ''}</td><td>${massTxt(i.w, i.h, hoeheVon(i))}</td><td>${r ? esc(raumName(r)) : '–'}</td><td>${esc(i.status || '')}</td><td class="r">${i.preis ? i.preis.toLocaleString('de-DE') + ' €' : ''}</td><td>${i.link ? `<a href="${esc(i.link)}" target="_blank" rel="noopener">Link</a>` : ''}</td></tr>`;
     }).join('');
-    dialog(`<h3>Übersicht „${esc(akt().name)}“</h3><div class="tabelle"><table><thead><tr><th>Möbel</th><th>Maße (cm)</th><th>Raum</th><th>Status</th><th class="r">Preis</th><th></th></tr></thead><tbody>${zeilen || '<tr><td colspan="6">Noch keine Möbel.</td></tr>'}</tbody><tfoot><tr><td colspan="4">Summe</td><td class="r">${summe.toLocaleString('de-DE')} €</td><td></td></tr></tfoot></table></div><div class="knoepfe"><button data-zu>Schließen</button></div>`, true);
+    dialog(`<h3>Übersicht „${esc(akt().name)}“</h3><div class="tabelle"><table><thead><tr><th>Möbel</th><th>Maße B × T × H (cm)</th><th>Raum</th><th>Status</th><th class="r">Preis</th><th></th></tr></thead><tbody>${zeilen || '<tr><td colspan="6">Noch keine Möbel.</td></tr>'}</tbody><tfoot><tr><td colspan="4">Summe</td><td class="r">${summe.toLocaleString('de-DE')} €</td><td></td></tr></tfoot></table></div><div class="knoepfe"><button data-zu>Schließen</button></div>`, true);
   });
 
   // ---------- Druckansicht für die Umzugshelfer ----------
@@ -1260,11 +1269,11 @@
       const r = Math.max(9, Math.min(16, (box[2] - box[0]) / 28));
       const zeilen = g.items.map(i => {
         const f = fotoVon(i);
-        return `<tr><td class="nr"><span>${nr.get(i.id)}</span></td><td class="bild">${f ? `<img src="${esc(f)}" alt="" referrerpolicy="no-referrer">` : ''}</td><td><b>${esc(i.name)}</b>${i.status && i.status !== 'vorhanden' ? `<div class="klein">${esc(i.status)}</div>` : ''}</td><td class="mass">${fmtCm(i.w)} × ${fmtCm(i.h)} cm</td></tr>`;
+        return `<tr><td class="nr"><span>${nr.get(i.id)}</span></td><td class="bild">${f ? `<img src="${esc(f)}" alt="" referrerpolicy="no-referrer">` : ''}</td><td><b>${esc(i.name)}</b>${i.status && i.status !== 'vorhanden' ? `<div class="klein">${esc(i.status)}</div>` : ''}</td><td class="mass">${massTxt(i.w, i.h, hoeheVon(i))} cm</td></tr>`;
       }).join('');
       html += `<section class="seite raum-seite"><h1>${esc(g.name)} <small>${g.items.length} ${g.items.length === 1 ? 'Teil' : 'Teile'}</small></h1>
         <div class="seite-inhalt"><div class="raum-plan">${plan(box, bau + tueren + zeichnung(lagen(g.items), r))}</div>
-        <table class="druck-tab"><thead><tr><th>Nr.</th><th>Foto</th><th>Was</th><th>Maße (B × T)</th></tr></thead><tbody>${zeilen}</tbody></table></div></section>`;
+        <table class="druck-tab"><thead><tr><th>Nr.</th><th>Foto</th><th>Was</th><th>Maße (B × T × H)</th></tr></thead><tbody>${zeilen}</tbody></table></div></section>`;
     });
     auswahl = vorher.auswahl; raumAuswahl = vorher.raumAuswahl; konflikte = vorher.konfl; zeichneBau();
     const d = $('#druck'); d.innerHTML = html; d.hidden = false; document.body.classList.add('druck-offen');
