@@ -1199,6 +1199,81 @@
     dialog(`<h3>Übersicht „${esc(akt().name)}“</h3><div class="tabelle"><table><thead><tr><th>Möbel</th><th>Maße (cm)</th><th>Raum</th><th>Status</th><th class="r">Preis</th><th></th></tr></thead><tbody>${zeilen || '<tr><td colspan="6">Noch keine Möbel.</td></tr>'}</tbody><tfoot><tr><td colspan="4">Summe</td><td class="r">${summe.toLocaleString('de-DE')} €</td><td></td></tr></tfoot></table></div><div class="knoepfe"><button data-zu>Schließen</button></div>`, true);
   });
 
+  // ---------- Druckansicht für die Umzugshelfer ----------
+  // Seite 1: ganzer Grundriss mit Nummern, danach je Raum ein Ausschnitt + Liste mit Foto und Maßen.
+  function druckAnsicht() {
+    const vorher = { auswahl, raumAuswahl, konfl: konflikte };
+    auswahl = null; raumAuswahl = null; konflikte = { items: new Set(), zonen: new Set() };
+    zeichneBau();
+    const bau = L.bau.innerHTML;
+    let tueren = '';
+    G.doors.forEach(d => {
+      if (!d.swing) return;
+      const { hinge: h, closed: c, open: o } = d.swing;
+      const r = Math.hypot(o[0] - h[0], o[1] - h[1]);
+      const cr = (o[0] - h[0]) * (c[1] - h[1]) - (o[1] - h[1]) * (c[0] - h[0]);
+      tueren += `<path d="M${o[0]} ${o[1]} A${r} ${r} 0 0 ${cr > 0 ? 1 : 0} ${c[0]} ${c[1]}" fill="none" stroke="#b9772f" stroke-width="1" stroke-dasharray="5 4" vector-effect="non-scaling-stroke"/><line x1="${h[0]}" y1="${h[1]}" x2="${o[0]}" y2="${o[1]}" stroke="#8c5a24" stroke-width="2" vector-effect="non-scaling-stroke"/>`;
+    });
+    // Möbel nach Raum gruppieren und durchnummerieren (Räume in Grundriss-Reihenfolge)
+    const ohne = ['mass', 'text', 'bild', 'notiz'];
+    const items = akt().items.filter(i => !ohne.includes(i.zeichnung));
+    const bereiche = [...G.rooms.map(r => ({ name: raumName(r), poly: r.poly, box: r.box })),
+      ...G.extra.filter(e => e.art !== 'fremd').map(e => { const xs = e.poly.map(q => q[0]), ys = e.poly.map(q => q[1]); return { name: e.name, poly: e.poly, box: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] }; })];
+    const gruppen = bereiche.map(b => ({ ...b, items: [] }));
+    const rest = { name: 'Ohne Raum', items: [] };
+    items.forEach(i => { const g = gruppen.find(b => inPoly(i.x, i.y, b.poly)); (g || rest).items.push(i); });
+    if (rest.items.length) gruppen.push(rest);
+    const nr = new Map(); let n = 0;
+    gruppen.forEach(g => {
+      // im Raum: oben links nach unten rechts, Teppiche zuerst (die kommen vor den Möbeln rein)
+      g.items.sort((a, b) => ((b.ebene === 'boden') - (a.ebene === 'boden')) || (Math.round(a.y / 60) - Math.round(b.y / 60)) || (a.x - b.x));
+      g.items.forEach(i => nr.set(i.id, ++n));
+    });
+    const zeichnung = (liste, r) => liste.map(itemSVG).join('') + liste.map(i =>
+      `<circle cx="${i.x}" cy="${i.y}" r="${r}" fill="#1f2a44" stroke="#fff" stroke-width="${r * .18}"/><text x="${i.x}" y="${i.y}" font-size="${r * 1.15}" text-anchor="middle" dominant-baseline="central" fill="#fff" class="lbl fett">${nr.get(i.id)}</text>`).join('');
+    const namenSVG = fs => bereiche.map(b => {
+      let cx = (b.box[0] + b.box[2]) / 2, cy = b.box[1] + fs * 1.3;
+      if (!inPoly(cx, cy, b.poly)) { cx = b.poly[0][0] + 60; cy = b.poly[0][1] + fs * 1.3; }
+      const t = `x="${cx}" y="${cy}" font-size="${fs}" text-anchor="middle"`;
+      return `<text ${t} class="lbl halo fett">${esc(b.name)}</text><text ${t} class="lbl fett" fill="#2a2a2a">${esc(b.name)}</text>`;
+    }).join('');
+    const plan = (box, inhalt) => {
+      const [x0, y0, x1, y1] = box;
+      return `<svg class="druck-plan" viewBox="${x0} ${y0} ${x1 - x0} ${y1 - y0}" xmlns="${NS}">${inhalt}</svg>`;
+    };
+    const lagen = l => ['boden', 'moebel', 'oben'].flatMap(e => l.filter(i => (i.ebene || 'moebel') === e));
+    const alleP = [...G.outline, ...G.extra.flatMap(e => e.poly)];
+    const gx = alleP.map(q => q[0]), gy = alleP.map(q => q[1]);
+    const gesamt = [Math.min(...gx) - 30, Math.min(...gy) - 30, Math.max(...gx) + 30, Math.max(...gy) + 30];
+    const datum = new Date().toLocaleDateString('de-DE');
+    let html = `<div class="druck-leiste"><b>Druckansicht für die Umzugshelfer</b><span>Querformat · ${gruppen.filter(g => g.items.length).length + 1} Seiten</span><button data-druck="los" class="primaer">🖨 Drucken</button><button data-druck="zu">Schließen</button></div>`;
+    html += `<section class="seite"><h1>Wohin kommt was? <small>${esc(akt().name)} · Stand ${datum}</small></h1>
+      <div class="seite-inhalt">${plan(gesamt, bau + tueren + zeichnung(lagen(items), 24) + namenSVG(30))}</div>
+      <p class="druck-tipp">Jede Zahl im Plan steht in der Liste auf der Seite des Raums – mit Foto und Maßen. Teppiche zuerst hinlegen. Bitte Kartons und Möbel mit dem Raumnamen beschriften.</p></section>`;
+    gruppen.filter(g => g.items.length).forEach(g => {
+      const pts = g.poly ? [...g.poly] : [];
+      g.items.forEach(i => itemPolys(i).forEach(q => pts.push(...q)));
+      const xs = pts.map(q => q[0]), ys = pts.map(q => q[1]);
+      const box = [Math.min(...xs) - 45, Math.min(...ys) - 45, Math.max(...xs) + 45, Math.max(...ys) + 45];
+      const r = Math.max(9, Math.min(16, (box[2] - box[0]) / 28));
+      const zeilen = g.items.map(i => {
+        const f = fotoVon(i);
+        return `<tr><td class="nr"><span>${nr.get(i.id)}</span></td><td class="bild">${f ? `<img src="${esc(f)}" alt="" referrerpolicy="no-referrer">` : ''}</td><td><b>${esc(i.name)}</b>${i.status && i.status !== 'vorhanden' ? `<div class="klein">${esc(i.status)}</div>` : ''}</td><td class="mass">${fmtCm(i.w)} × ${fmtCm(i.h)} cm</td></tr>`;
+      }).join('');
+      html += `<section class="seite raum-seite"><h1>${esc(g.name)} <small>${g.items.length} ${g.items.length === 1 ? 'Teil' : 'Teile'}</small></h1>
+        <div class="seite-inhalt"><div class="raum-plan">${plan(box, bau + tueren + zeichnung(lagen(g.items), r))}</div>
+        <table class="druck-tab"><thead><tr><th>Nr.</th><th>Foto</th><th>Was</th><th>Maße (B × T)</th></tr></thead><tbody>${zeilen}</tbody></table></div></section>`;
+    });
+    auswahl = vorher.auswahl; raumAuswahl = vorher.raumAuswahl; konflikte = vorher.konfl; zeichneBau();
+    const d = $('#druck'); d.innerHTML = html; d.hidden = false; document.body.classList.add('druck-offen');
+  }
+  $('#b-druck').addEventListener('click', druckAnsicht);
+  $('#druck').addEventListener('click', e => {
+    const b = e.target.closest('[data-druck]'); if (!b) return;
+    if (b.dataset.druck === 'los') window.print();
+    else { $('#druck').hidden = true; $('#druck').innerHTML = ''; document.body.classList.remove('druck-offen'); }
+  });
+
   // ---------- Export als Bild ----------
   $('#b-export').addEventListener('click', async () => {
     const vorher = auswahl; auswahl = null; zeichneItems();

@@ -155,3 +155,36 @@ tfoot td { font-weight: 650; }
 .foto.kaputt img { display: none; }
 .foto.kaputt::after { content: 'Bild nicht erreichbar'; color: var(--leise); font-size: 12.5px; }
 .foto-leer { margin-bottom: 10px; }
+
+/* Druckansicht für die Umzugshelfer */
+#druck { position: fixed; inset: 0; z-index: 60; overflow: auto; background: #d9dce2; padding: 0 16px 24px; }
+#druck[hidden] { display: none; }
+.druck-leiste { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 -16px 16px; padding: 10px 16px; background: var(--nacht); color: #fff; }
+.druck-leiste span { color: #c9d0de; font-size: 13px; margin-right: auto; }
+.druck-leiste button { padding: 7px 12px; border-radius: 8px; border: 1px solid #ffffff55; background: transparent; color: #fff; cursor: pointer; }
+.druck-leiste button.primaer { background: #f3c76a; color: #1f2a44; border-color: #f3c76a; font-weight: 650; }
+.seite { width: 277mm; max-width: 100%; min-height: 190mm; margin: 0 auto 16px; padding: 10mm; background: #fff; color: #1d1d1d; box-shadow: 0 2px 10px rgba(0,0,0,.15); display: flex; flex-direction: column; }
+.seite h1 { font-size: 22px; margin: 0 0 8px; }
+.seite h1 small { font-size: 13px; font-weight: 400; color: #666; margin-left: 8px; }
+.seite-inhalt { flex: 1; display: flex; gap: 8mm; min-height: 0; }
+.druck-plan { width: 100%; height: 160mm; display: block; }
+.raum-plan { flex: 1.25; min-width: 0; display: flex; align-items: flex-start; }
+.druck-tipp { margin: 6px 0 0; font-size: 13px; color: #444; }
+.druck-tab { flex: 1; border-collapse: collapse; font-size: 13px; align-self: flex-start; }
+.druck-tab th { text-align: left; font-size: 11.5px; color: #666; font-weight: 500; border-bottom: 1.5px solid #333; padding: 3px 6px; }
+.druck-tab td { border-bottom: 1px solid #ddd; padding: 4px 6px; vertical-align: middle; }
+.druck-tab td.nr span { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: #1f2a44; color: #fff; font-weight: 700; }
+.druck-tab td.bild { width: 64px; }
+.druck-tab td.bild img { display: block; max-width: 60px; max-height: 46px; object-fit: contain; }
+.druck-tab td.mass { white-space: nowrap; }
+.druck-tab .klein { font-size: 11.5px; color: #8a5a00; }
+@media (max-width: 700px) { .seite-inhalt { flex-direction: column; } }
+@media print {
+  @page { size: A4 landscape; margin: 0; }
+  body.druck-offen > *:not(#druck) { display: none !important; }
+  body.druck-offen #druck { position: static; overflow: visible; background: none; padding: 0; }
+  .druck-leiste { display: none !important; }
+  .seite { box-shadow: none; margin: 0; width: 297mm; height: 210mm; min-height: 0; max-width: none; break-after: page; overflow: hidden; }
+  .seite:last-child { break-after: auto; }
+  .seite, .druck-tab td.nr span { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
