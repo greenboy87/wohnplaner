@@ -93,9 +93,33 @@
   let verlauf = [], zukunft = [];
   const schnapp = () => JSON.stringify({ items: akt().items, raeume: akt().raeume });
   let letzterStand = schnapp();
+  // Zeitstempel je Möbel, damit zwei Geräte sich beim Abgleich nicht gegenseitig überschreiben
+  const ohneT = i => { const { t, ...r } = i; return JSON.stringify(r); };
+  function zeitStempeln(altJson) {
+    let alt; try { alt = JSON.parse(altJson); } catch (e) { return; }
+    const s = akt(), t = Date.now();
+    const vorher = new Map((alt.items || []).map(i => [i.id, ohneT(i)]));
+    s.items.forEach(i => { if (vorher.get(i.id) !== ohneT(i)) i.t = t; });
+    const ids = new Set(s.items.map(i => i.id));
+    (alt.items || []).forEach(i => { if (!ids.has(i.id)) (s.weg = s.weg || {})[i.id] = t; });
+    if (JSON.stringify(alt.raeume || {}) !== JSON.stringify(s.raeume || {})) s.raeumeT = t;
+  }
+  // Zwei Stände einer Variante zusammenführen: je Möbel gewinnt die jüngere Änderung
+  function zusammenfuehren(lok, wolke) {
+    const weg = { ...(wolke.weg || {}) };
+    Object.entries(lok.weg || {}).forEach(([k, v]) => { if (!(weg[k] >= v)) weg[k] = v; });
+    const lokNeuer = (lok.stand || 0) >= (wolke.stand || 0);
+    const wm = new Map(wolke.items.map(i => [i.id, i])), lm = new Map(lok.items.map(i => [i.id, i]));
+    const nimm = (a, b) => { if (!a) return b; if (!b) return a; const ta = a.t || 0, tb = b.t || 0; return ta > tb ? a : tb > ta ? b : (lokNeuer ? a : b); };
+    const reihe = [...lok.items.map(i => i.id), ...wolke.items.map(i => i.id).filter(id => !lm.has(id))];
+    const items = reihe.map(id => nimm(lm.get(id), wm.get(id))).filter(i => !(weg[i.id] >= (i.t || 0)));
+    const rl = (lok.raeumeT || 0) >= (wolke.raeumeT || 0);
+    return { ...(lokNeuer ? lok : wolke), items, weg, raeume: rl ? lok.raeume : wolke.raeume, raeumeT: Math.max(lok.raeumeT || 0, wolke.raeumeT || 0), stand: Math.max(lok.stand || 0, wolke.stand || 0) };
+  }
   function aenderung(ohneVerlauf) {
+    if (schnapp() === letzterStand) return;
+    zeitStempeln(letzterStand);
     const jetzt = schnapp();
-    if (jetzt === letzterStand) return;
     if (!ohneVerlauf) { verlauf.push(letzterStand); if (verlauf.length > 150) verlauf.shift(); zukunft = []; }
     letzterStand = jetzt;
     akt().stand = Date.now();
@@ -105,16 +129,16 @@
   }
   function rueckgaengig() {
     if (!verlauf.length) return;
-    zukunft.push(letzterStand); letzterStand = verlauf.pop();
-    Object.assign(akt(), JSON.parse(letzterStand)); akt().stand = Date.now();
+    const vorher = letzterStand; zukunft.push(letzterStand); letzterStand = verlauf.pop();
+    Object.assign(akt(), JSON.parse(letzterStand)); zeitStempeln(vorher); akt().stand = Date.now();
     speichernLokal(); cloudSpaeter(akt().id);
     if (auswahl && !finde(auswahl)) auswahl = null;
     alles(); knoepfeVerlauf();
   }
   function wiederholen() {
     if (!zukunft.length) return;
-    verlauf.push(letzterStand); letzterStand = zukunft.pop();
-    Object.assign(akt(), JSON.parse(letzterStand)); akt().stand = Date.now();
+    const vorher = letzterStand; verlauf.push(letzterStand); letzterStand = zukunft.pop();
+    Object.assign(akt(), JSON.parse(letzterStand)); zeitStempeln(vorher); akt().stand = Date.now();
     speichernLokal(); cloudSpaeter(akt().id);
     alles(); knoepfeVerlauf();
   }
@@ -285,7 +309,7 @@
       const a = poly[i], b = poly[(i + 1) % poly.length];
       for (const [p, q] of KANTEN) if (schneidet(a, b, p, q)) return true;
     }
-    return poly.some(([x, y]) => !raumBei(x, y) && !G.extra.some(e => e.art === 'terrasse' && inPoly(x, y, e.poly)));
+    return poly.some(([x, y]) => !raumBei(x, y) && !G.extra.some(e => (e.art === 'terrasse' || e.art === 'keller') && inPoly(x, y, e.poly)));
   }
   let konflikte = { items: new Set(), zonen: new Set() };
   function pruefen() {
@@ -327,6 +351,8 @@
     });
     s += `<polygon points="${G.outline.join(' ')}" fill="#6f6f6f" stroke="#3b3b3b" stroke-width="1.5" vector-effect="non-scaling-stroke"/>`;
     G.extra.forEach(e => { if (e.art === 'fremd') s += `<polygon points="${e.poly.join(' ')}" fill="url(#fremd)"/>`; });
+    // Kellerraum (separat, nicht maßstabsgetreu verortet): Wand als dicker Rahmen
+    G.extra.forEach(e => { if (e.art === 'keller') s += `<polygon points="${e.poly.join(' ')}" fill="#efece6" stroke="#5a5a5a" stroke-width="24" stroke-linejoin="miter" paint-order="stroke"/>`; });
     G.rooms.forEach((r, i) => {
       const f = rf[r.name] || {};
       const sel = raumAuswahl === r.name;
@@ -1264,7 +1290,7 @@
     const gx = alleP.map(q => q[0]), gy = alleP.map(q => q[1]);
     const gesamt = [Math.min(...gx) - 30, Math.min(...gy) - 30, Math.max(...gx) + 30, Math.max(...gy) + 30];
     const datum = new Date().toLocaleDateString('de-DE');
-    let html = `<div class="druck-leiste"><b>Druckansicht für die Umzugshelfer</b><span>Querformat · ${gruppen.filter(g => g.items.length).length + 1} Seiten</span><button data-druck="los" class="primaer">🖨 Drucken</button><button data-druck="zu">Schließen</button></div>`;
+    let html = `<div class="druck-leiste"><b>Druckansicht für die Umzugshelfer</b><span>Querformat · Plan, Räume und Fotos</span><button data-druck="los" class="primaer">🖨 Drucken</button><button data-druck="zu">Schließen</button></div>`;
     html += `<section class="seite"><h1>Wohin kommt was? <small>${esc(akt().name)} · Stand ${datum}</small></h1>
       <div class="seite-inhalt">${plan(gesamt, bau + tueren + zeichnung(lagen(items), 24) + namenSVG(30))}</div>
       <p class="druck-tipp">Jede Zahl im Plan steht in der Liste auf der Seite des Raums – mit Foto und Maßen. Blass gezeichnete Möbel ohne Zahl kommen nicht mit dem Umzug (werden neu geliefert). Teppiche zuerst hinlegen. Bitte Kartons und Möbel mit dem Raumnamen beschriften.</p></section>`;
@@ -1284,6 +1310,14 @@
         <div class="seite-inhalt"><div class="raum-plan">${plan(box, bau + tueren + zeichnung(lagen(g.items), r))}</div>
         <table class="druck-tab"><thead><tr><th>Nr.</th><th>Foto</th><th>Was</th><th>Maße (B × T × H)</th></tr></thead><tbody>${zeilen}</tbody></table></div></section>`;
     });
+    // Fotos groß: 6 pro Seite, in Nummern-Reihenfolge (Umzugsmöbel zuerst)
+    const mitFoto = gruppen.flatMap(g => g.items.map(i => ({ i, raum: g.name }))).filter(x => fotoVon(x.i))
+      .sort((a, b) => (nr.get(a.i.id) || 1e6) - (nr.get(b.i.id) || 1e6));
+    for (let k = 0; k < mitFoto.length; k += 6) {
+      const karten = mitFoto.slice(k, k + 6).map(({ i, raum }) => `<figure class="foto-karte${i.keinUmzug ? ' nicht-umzug' : ''}"><div class="foto-rahmen"><img src="${esc(fotoVon(i))}" alt="" referrerpolicy="no-referrer"></div>
+        <figcaption>${nr.get(i.id) ? `<span class="nr">${nr.get(i.id)}</span>` : ''}<b>${esc(i.name)}</b><small>${esc(raum)} · ${massTxt(i.w, i.h, hoeheVon(i))} cm${i.keinUmzug ? ' · nicht vom Umzug' : ''}</small></figcaption></figure>`).join('');
+      html += `<section class="seite foto-seite"><h1>Fotos zum Nachschauen <small>${k / 6 + 1} / ${Math.ceil(mitFoto.length / 6)}</small></h1><div class="foto-raster">${karten}</div></section>`;
+    }
     auswahl = vorher.auswahl; raumAuswahl = vorher.raumAuswahl; konflikte = vorher.konfl; zeichneBau();
     const d = $('#druck'); d.innerHTML = html; d.hidden = false; document.body.classList.add('druck-offen');
   }
@@ -1356,9 +1390,18 @@
     const ids = [...wartend]; wartend.clear();
     try {
       for (const id of ids) {
-        const s = daten.setups[id]; if (!s) continue;
+        let s = daten.setups[id]; if (!s) continue;
+        const e = await window.Cloud.indexEintrag(id);
+        if (e && !e.geloescht && e.stand > (s.basis || 0) && e.stand !== s.stand) {
+          const w = await window.Cloud.setup(id);
+          if (w) {
+            s = daten.setups[id] = zusammenfuehren(s, w);
+            if (id === daten.aktuell) { auswahl = finde(auswahl) ? auswahl : null; verlaufZuruecksetzen(); alles(); }
+          }
+        }
+        s.stand = Math.max(Date.now(), (s.stand || 0) + 1); s.basis = s.stand; speichernLokal();
         await window.Cloud.setupSpeichern(s);
-        s.items.filter(i => i.bild).forEach(i => bildHochladen(i.bild));
+        s.items.forEach(i => [i.bild, i.fotoBild].forEach(b => b && bildHochladen(b)));
       }
       cloudStatus('ok');
     } catch (e) { console.warn(e); ids.forEach(i => wartend.add(i)); cloudStatus('fehler'); }
@@ -1380,12 +1423,18 @@
         if (!lokal || e.stand > lokal.stand) {
           if (ziehen && id === daten.aktuell) continue;
           const s = await window.Cloud.setup(id);
-          if (s) { daten.setups[id] = s; if (id === daten.aktuell) aktGeaendert = true; }
+          if (s) {
+            // eigene, noch nicht hochgeladene Änderungen nicht verwerfen
+            const offen = lokal && (lokal.stand || 0) > (lokal.basis || 0);
+            daten.setups[id] = offen ? zusammenfuehren(lokal, s) : { ...s, basis: s.stand };
+            if (offen) wartend.add(id);
+            if (id === daten.aktuell) aktGeaendert = true;
+          }
         }
       }
       for (const [id, s] of Object.entries(daten.setups)) {
         const e = idx[id];
-        if (!e || (!e.geloescht && s.stand > e.stand)) await window.Cloud.setupSpeichern(s);
+        if (!e || (!e.geloescht && s.stand > e.stand)) { s.basis = s.stand; await window.Cloud.setupSpeichern(s); }
       }
       // Startvariante eines frischen Geräts nicht doppelt hochladen
       // eigene Vorlagen
@@ -1397,8 +1446,9 @@
       speichernLokal();
       if (aktGeaendert) { auswahl = finde(auswahl) ? auswahl : null; verlaufZuruecksetzen(); alles(); }
       else setupListe();
+      if (wartend.size) { clearTimeout(cloudT); cloudT = setTimeout(cloudJetzt, 300); }
       bilderLaden();
-      Object.values(daten.setups).forEach(s => s.items.filter(i => i.bild).forEach(i => bildHochladen(i.bild)));
+      Object.values(daten.setups).forEach(s => s.items.forEach(i => [i.bild, i.fotoBild].forEach(b => b && bildHochladen(b))));
       cloudStatus('ok');
     } catch (e) {
       console.warn(e);

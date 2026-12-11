@@ -54,6 +54,7 @@ const Cloud = {
   abmelden() { return signOut(auth); },
 
   async index() { return (await get(r('index'))).val() || {}; },
+  async indexEintrag(id) { return (await get(r(`index/${id}`))).val(); },
   async setup(id) {
     const v = (await get(r(`setups/${id}`))).val();
     if (!v) return null;
