@@ -150,7 +150,7 @@
     } catch (e) { bildURL.set(id, dataUrl); }
   }
   async function bilderLaden() {
-    const fehlend = [...new Set(akt().items.filter(i => i.bild && !bildURL.has(i.bild)).map(i => i.bild))];
+    const fehlend = [...new Set(akt().items.flatMap(i => [i.bild, i.fotoBild]).filter(id => id && !bildURL.has(id)))];
     let neu = false;
     for (const id of fehlend) {
       let d = await IDB.get(id);
@@ -159,7 +159,7 @@
       }
       if (d) { bildRegistrieren(id, d); neu = true; }
     }
-    if (neu) zeichneItems();
+    if (neu) { zeichneItems(); const a = finde(auswahl); if (a && a.fotoBild) inspektor(); }
   }
   function bildVerkleinern(datei) {
     return new Promise((ok, err) => {
@@ -184,6 +184,31 @@
       fr.readAsDataURL(datei);
     });
   }
+  // Produktfoto im Info-Bereich: eigenes Foto (fotoBild, liegt wie Plan-Bilder in IndexedDB/Cloud),
+  // sonst Shop-Bild (foto) – bei älteren Möbeln aus der Vorlage mit gleichem Namen.
+  function fotoVon(it) {
+    if (it.fotoBild) return bildURL.get(it.fotoBild) || '';
+    if ('foto' in it) return it.foto || '';
+    for (const liste of Object.values(V.K)) {
+      const v = liste.find(e => e[0] === it.name);
+      if (v && v[6] && v[6].foto) return v[6].foto;
+    }
+    return '';
+  }
+  async function fotoSetzen(it, datei) {
+    if (!it || !datei) return;
+    try {
+      const b = await bildVerkleinern(datei);
+      const id = uid();
+      bildRegistrieren(id, b.url);
+      await IDB.put(id, b.url);
+      it.fotoBild = id;
+      aenderung(); inspektor();
+      bildHochladen(id);
+      meldung('Foto gespeichert.');
+    } catch (e) { meldung('Foto konnte nicht gespeichert werden.', true); }
+  }
+
   async function bildEinfuegen(datei, x, y) {
     try {
       const b = await bildVerkleinern(datei);
@@ -877,6 +902,13 @@
     return `<div class="farben">${liste.map(c => `<button class="farbe${c.toLowerCase() === String(wert).toLowerCase() ? ' an' : ''}" data-farbe="${c}" style="background:${c}" title="${c}"></button>`).join('')}<input type="color" id="${id}" value="${wert && /^#[0-9a-f]{6}$/i.test(wert) ? wert : '#888888'}"></div>`;
   }
 
+  function fotoBlock(it) {
+    const url = fotoVon(it), eigen = !!it.fotoBild;
+    const datei = '<input type="file" id="i-foto-datei" accept="image/*" hidden>';
+    if (!url && !eigen) return `<div class="knoepfe klein foto-leer"><button data-a="foto">📷 Foto hinzufügen</button>${datei}</div>`;
+    return `<div class="foto">${url ? `<img src="${esc(url)}" alt="${esc(it.name)}" referrerpolicy="no-referrer" loading="lazy" onerror="this.parentNode.classList.add('kaputt')">` : '<span class="hinweis">Foto lädt…</span>'}</div>
+      <div class="knoepfe klein"><button data-a="foto">📷 ${eigen ? 'Anderes Foto' : 'Eigenes Foto'}</button><button data-a="foto-weg">Foto entfernen</button>${datei}</div>`;
+  }
   function inspektor() {
     const it = finde(auswahl);
     document.body.classList.toggle('insp-offen', !!(it || raumAuswahl));
@@ -896,6 +928,7 @@
     const L_ = it.zeichnung === 'sofaL' || it.zeichnung === 'maleron';
     insp.innerHTML = `
       <div class="kopf"><h3>${esc(it.zeichnung === 'bild' ? 'Bild' : 'Möbel')}</h3><button class="x" data-a="zu">✕</button></div>
+      ${it.zeichnung !== 'bild' ? fotoBlock(it) : ''}
       ${feld('Name', `<input id="i-name" value="${esc(it.name)}">`)}
       <div class="reihe">
         ${feld('Breite (cm)', `<input id="i-w" type="number" step="0.5" min="1" value="${it.w}">`)}
@@ -985,6 +1018,7 @@
     const it = finde(auswahl);
     if (raumAuswahl && !it) { aenderung(); return; }
     if (!it) return;
+    if (e.target.id === 'i-foto-datei') { fotoSetzen(it, e.target.files[0]); return; }
     if (e.target.id === 'i-ebene') it.ebene = e.target.value;
     if (e.target.id === 'i-gesperrt') it.gesperrt = e.target.checked;
     if (e.target.id === 'i-lock') it.seitenLock = e.target.checked;
@@ -1009,6 +1043,8 @@
       case 'vorne': reihenfolge(true); break;
       case 'hinten': reihenfolge(false); break;
       case 'link': if (it && it.link) window.open(it.link, '_blank', 'noopener'); break;
+      case 'foto': { const f = $('#i-foto-datei'); if (f) f.click(); } break;
+      case 'foto-weg': if (it) { if (it.fotoBild) delete it.fotoBild; else it.foto = ''; aenderung(); inspektor(); } break;
       case 'vorlage': if (it) vorlageMerken(it); break;
       case 'farben-weg': { const e2 = (akt().raeume || {})[raumAuswahl]; if (e2) { delete e2.boden; delete e2.wand; } aenderung(); zeichneBau(); raumInspektor(); } break;
     }

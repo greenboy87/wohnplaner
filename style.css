@@ -148,3 +148,10 @@ tfoot td { font-weight: 650; }
   .leiste, #bib, #inspektor, .zoom { display: none !important; }
   body { display: block; }
 }
+
+/* Produktfoto im Info-Bereich */
+.foto { margin: 0 0 8px; padding: 6px; border: 1px solid var(--linie); border-radius: 8px; background: #fff; text-align: center; }
+.foto img { display: block; max-width: 100%; max-height: 180px; margin: 0 auto; object-fit: contain; }
+.foto.kaputt img { display: none; }
+.foto.kaputt::after { content: 'Bild nicht erreichbar'; color: var(--leise); font-size: 12.5px; }
+.foto-leer { margin-bottom: 10px; }
