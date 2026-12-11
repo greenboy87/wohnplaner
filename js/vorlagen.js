@@ -553,6 +553,14 @@
     return s;
   };
   // Badewanne von oben: Rand/Fliesenverkleidung, innen die Wanne, Armatur + Ablauf am linken Ende
+  // Waschbecken von oben, Wand = oben (−y), Vorderkante = unten
+  Z.waschbecken = (w, h, f) => {
+    let s = rr(-w / 2, -h / 2, w, h, Math.min(w, h) * .25, f);
+    s += `<ellipse cx="0" cy="${h * .06}" rx="${w * .36}" ry="${h * .3}" fill="${hell(f, .45)}" stroke="${dunkel(f, .2)}" stroke-width=".6"/>`;
+    s += kreis(0, h * .1, 1.6, '#b9bec4');
+    s += rr(-2, -h / 2 + 1.5, 4, h * .22, 1.5, '#b9bec4');
+    return s;
+  };
   Z.badewanne = (w, h, f) => {
     const rand = Math.min(8, Math.min(w, h) * .12), iw = w - 2 * rand, ih = h - 2 * rand;
     let s = rr(-w / 2, -h / 2, w, h, 3, f);
@@ -739,6 +747,7 @@
     ],
     'Bad & Technik': [
       ['Badewanne 170 × 75', 'badewanne', 170, 75, '#f4f4f2', 70, { hoehe: 60, notiz: 'Rechteckige Wanne, Standardmaß 170 × 75 cm (Bad: geschätzt aus dem Exposé-Foto, evtl. 160 × 70 – vor Ort nachmessen). Größe rechts frei änderbar. Armatur und Ablauf am linken Ende.' }],
+      ['Waschbecken 55×42', 'waschbecken', 55, 42, '#f4f4f2', 60, { hoehe: 85, notiz: 'Wandhängendes Waschbecken (vom Vermieter). Breite/Tiefe aus Foto geschätzt ca. 55 × 42 cm, Oberkante ca. 85 cm. Position bitte nachmessen.' }],
       ['Waschtrockner', 'wama', 60, 60, '#f2f2f2', 90, { hoehe: 85, notiz: 'Waschtrockner (ein Gerät): ca. 60 B × 55–65 T × 85 H cm.' }],
       ['Waschmaschine', 'wama', 60, 60, '#f2f2f2', 90],
       ['Trockner', 'wama', 60, 60, '#f2f2f2', 90],
