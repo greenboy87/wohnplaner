@@ -956,6 +956,7 @@
       ${feld('Ebene', `<select id="i-ebene"><option value="boden"${it.ebene === 'boden' ? ' selected' : ''}>Boden (Teppich – darf überlappen)</option><option value="moebel"${(it.ebene || 'moebel') === 'moebel' ? ' selected' : ''}>Möbel</option><option value="oben"${it.ebene === 'oben' ? ' selected' : ''}>Obenauf (Notiz/Bild)</option></select>`)}
       ${feld('Link (Shop, Datenblatt)', `<div class="mit-knopf"><input id="i-link" type="url" placeholder="https://…" value="${esc(it.link || '')}"><button data-a="link" title="Link öffnen" ${it.link ? '' : 'disabled'}>↗</button></div>`)}
       <div class="reihe">${feld('Preis (€)', `<input id="i-preis" type="number" step="1" min="0" value="${it.preis ?? ''}">`)}${feld('Status', `<select id="i-status">${['', 'vorhanden', 'Idee', 'gekauft', 'bestellt'].map(s => `<option${(it.status || '') === s ? ' selected' : ''}>${s}</option>`).join('')}</select>`)}</div>
+      <label class="check"><input type="checkbox" id="i-keinumzug" ${it.keinUmzug ? 'checked' : ''}> Nicht umzugsrelevant (wird neu gekauft / geliefert)</label>
       ${feld('Notiz', `<textarea id="i-notiz" rows="3">${esc(it.notiz || '')}</textarea>`)}
       <label class="check"><input type="checkbox" id="i-gesperrt" ${it.gesperrt ? 'checked' : ''}> Festhalten (nicht verschiebbar)</label>
       <div class="knoepfe">
@@ -1032,8 +1033,14 @@
     if (e.target.id === 'i-ebene') it.ebene = e.target.value;
     if (e.target.id === 'i-gesperrt') it.gesperrt = e.target.checked;
     if (e.target.id === 'i-lock') it.seitenLock = e.target.checked;
-    if (e.target.id === 'i-status') it.status = e.target.value;
-    aenderung(); zeichneItems(); if (e.target.id === 'i-farbe') inspektor();
+    if (e.target.id === 'i-keinumzug') { if (e.target.checked) it.keinUmzug = true; else delete it.keinUmzug; }
+    let neuZeichnen = e.target.id === 'i-farbe';
+    if (e.target.id === 'i-status') {
+      it.status = e.target.value;
+      // Bestelltes und Ideen kommen nicht mit dem Umzugswagen – vorschlagen, solange nichts gewählt ist
+      if ((it.status === 'bestellt' || it.status === 'Idee') && it.keinUmzug === undefined) { it.keinUmzug = true; neuZeichnen = true; }
+    }
+    aenderung(); zeichneItems(); if (neuZeichnen) inspektor();
   });
   insp.addEventListener('click', e => {
     const a = e.target.closest('a[data-a="name-weg"]');
@@ -1205,7 +1212,7 @@
     let summe = 0;
     const zeilen = items.map(i => {
       const r = raumBei(i.x, i.y); if (i.preis) summe += i.preis;
-      return `<tr><td>${esc(i.name)}${i.notiz ? `<div class="klein">${esc(i.notiz)}</div>` : ''}</td><td>${massTxt(i.w, i.h, hoeheVon(i))}</td><td>${r ? esc(raumName(r)) : '–'}</td><td>${esc(i.status || '')}</td><td class="r">${i.preis ? i.preis.toLocaleString('de-DE') + ' €' : ''}</td><td>${i.link ? `<a href="${esc(i.link)}" target="_blank" rel="noopener">Link</a>` : ''}</td></tr>`;
+      return `<tr><td>${esc(i.name)}${i.notiz ? `<div class="klein">${esc(i.notiz)}</div>` : ''}</td><td>${massTxt(i.w, i.h, hoeheVon(i))}</td><td>${r ? esc(raumName(r)) : '–'}</td><td>${esc(i.status || '')}${i.keinUmzug ? '<div class="klein">nicht Umzug</div>' : ''}</td><td class="r">${i.preis ? i.preis.toLocaleString('de-DE') + ' €' : ''}</td><td>${i.link ? `<a href="${esc(i.link)}" target="_blank" rel="noopener">Link</a>` : ''}</td></tr>`;
     }).join('');
     dialog(`<h3>Übersicht „${esc(akt().name)}“</h3><div class="tabelle"><table><thead><tr><th>Möbel</th><th>Maße B × T × H (cm)</th><th>Raum</th><th>Status</th><th class="r">Preis</th><th></th></tr></thead><tbody>${zeilen || '<tr><td colspan="6">Noch keine Möbel.</td></tr>'}</tbody><tfoot><tr><td colspan="4">Summe</td><td class="r">${summe.toLocaleString('de-DE')} €</td><td></td></tr></tfoot></table></div><div class="knoepfe"><button data-zu>Schließen</button></div>`, true);
   });
@@ -1238,9 +1245,9 @@
     gruppen.forEach(g => {
       // im Raum: oben links nach unten rechts, Teppiche zuerst (die kommen vor den Möbeln rein)
       g.items.sort((a, b) => ((b.ebene === 'boden') - (a.ebene === 'boden')) || (Math.round(a.y / 60) - Math.round(b.y / 60)) || (a.x - b.x));
-      g.items.forEach(i => nr.set(i.id, ++n));
+      g.items.filter(i => !i.keinUmzug).forEach(i => nr.set(i.id, ++n));
     });
-    const zeichnung = (liste, r) => liste.map(itemSVG).join('') + liste.map(i =>
+    const zeichnung = (liste, r) => liste.map(i => i.keinUmzug ? `<g opacity=".28">${itemSVG(i)}</g>` : itemSVG(i)).join('') + liste.filter(i => !i.keinUmzug).map(i =>
       `<circle cx="${i.x}" cy="${i.y}" r="${r}" fill="#1f2a44" stroke="#fff" stroke-width="${r * .18}"/><text x="${i.x}" y="${i.y}" font-size="${r * 1.15}" text-anchor="middle" dominant-baseline="central" fill="#fff" class="lbl fett">${nr.get(i.id)}</text>`).join('');
     const namenSVG = fs => bereiche.map(b => {
       let cx = (b.box[0] + b.box[2]) / 2, cy = b.box[1] + fs * 1.3;
@@ -1260,18 +1267,20 @@
     let html = `<div class="druck-leiste"><b>Druckansicht für die Umzugshelfer</b><span>Querformat · ${gruppen.filter(g => g.items.length).length + 1} Seiten</span><button data-druck="los" class="primaer">🖨 Drucken</button><button data-druck="zu">Schließen</button></div>`;
     html += `<section class="seite"><h1>Wohin kommt was? <small>${esc(akt().name)} · Stand ${datum}</small></h1>
       <div class="seite-inhalt">${plan(gesamt, bau + tueren + zeichnung(lagen(items), 24) + namenSVG(30))}</div>
-      <p class="druck-tipp">Jede Zahl im Plan steht in der Liste auf der Seite des Raums – mit Foto und Maßen. Teppiche zuerst hinlegen. Bitte Kartons und Möbel mit dem Raumnamen beschriften.</p></section>`;
+      <p class="druck-tipp">Jede Zahl im Plan steht in der Liste auf der Seite des Raums – mit Foto und Maßen. Blass gezeichnete Möbel ohne Zahl kommen nicht mit dem Umzug (werden neu geliefert). Teppiche zuerst hinlegen. Bitte Kartons und Möbel mit dem Raumnamen beschriften.</p></section>`;
     gruppen.filter(g => g.items.length).forEach(g => {
       const pts = g.poly ? [...g.poly] : [];
       g.items.forEach(i => itemPolys(i).forEach(q => pts.push(...q)));
       const xs = pts.map(q => q[0]), ys = pts.map(q => q[1]);
       const box = [Math.min(...xs) - 45, Math.min(...ys) - 45, Math.max(...xs) + 45, Math.max(...ys) + 45];
       const r = Math.max(9, Math.min(16, (box[2] - box[0]) / 28));
-      const zeilen = g.items.map(i => {
+      const umz = g.items.filter(i => !i.keinUmzug), neu = g.items.filter(i => i.keinUmzug);
+      if (!umz.length && !neu.length) return;
+      const zeilen = umz.map(i => {
         const f = fotoVon(i);
         return `<tr><td class="nr"><span>${nr.get(i.id)}</span></td><td class="bild">${f ? `<img src="${esc(f)}" alt="" referrerpolicy="no-referrer">` : ''}</td><td><b>${esc(i.name)}</b>${i.status && i.status !== 'vorhanden' ? `<div class="klein">${esc(i.status)}</div>` : ''}</td><td class="mass">${massTxt(i.w, i.h, hoeheVon(i))} cm</td></tr>`;
-      }).join('');
-      html += `<section class="seite raum-seite"><h1>${esc(g.name)} <small>${g.items.length} ${g.items.length === 1 ? 'Teil' : 'Teile'}</small></h1>
+      }).join('') + (neu.length ? `<tr class="nicht-umzug"><td colspan="4"><b>Nicht vom Umzug</b> (wird neu geliefert/gekauft): ${neu.map(i => esc(i.name)).join(' · ')}</td></tr>` : '');
+      html += `<section class="seite raum-seite"><h1>${esc(g.name)} <small>${umz.length} ${umz.length === 1 ? 'Teil' : 'Teile'} zum Umzug</small></h1>
         <div class="seite-inhalt"><div class="raum-plan">${plan(box, bau + tueren + zeichnung(lagen(g.items), r))}</div>
         <table class="druck-tab"><thead><tr><th>Nr.</th><th>Foto</th><th>Was</th><th>Maße (B × T × H)</th></tr></thead><tbody>${zeilen}</tbody></table></div></section>`;
     });

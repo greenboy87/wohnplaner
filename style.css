@@ -189,3 +189,5 @@ tfoot td { font-weight: 650; }
   .seite:last-child { break-after: auto; }
   .seite, .druck-tab td.nr span { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
+
+.druck-tab tr.nicht-umzug td { color: #777; font-size: .85em; background: #f4f4f4; }
