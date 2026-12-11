@@ -161,6 +161,15 @@
     return s;
   };
 
+  // Kommode mit Aufsatzschrank: rechts hinten steht ein Schrank (ca. halbe Breite) obendrauf
+  Z.kommodeAufsatz = (w, h, f) => {
+    let s = Z.kommode(w, h, f);
+    const sw = Math.min(w / 2, 80), st = Math.min(h - 6, 40);
+    s += rr(w / 2 - sw, -h / 2, sw, st, 1, dunkel(f, .15));
+    s += `<line x1="${w / 2 - sw / 2}" y1="${-h / 2 + 2}" x2="${w / 2 - sw / 2}" y2="${-h / 2 + st - 2}" stroke="${dunkel(f, .45)}" stroke-width="1"/>`;
+    return s;
+  };
+
   Z.regal = (w, h, f) => {
     let s = rr(-w / 2, -h / 2, w, h, 1, f);
     const n = Math.max(1, Math.round(w / 40));
@@ -641,6 +650,7 @@
       ['Regal IKEA FJÄLLBO (schwarz)', 'regalIndustrie', 100, 36, '#b48a5c', 60, { rahmen: '#1f1f21', link: 'https://www.ikea.com/de/de/p/fjaellbo-regal-schwarz-50339292/', notiz: 'FJÄLLBO Regal schwarz: 100 B × 36 T × 95 H cm. Oben offen mit 2 Holzböden, unten 2 Gittertüren (Freifläche zum Öffnen).', foto: 'https://www.ikea.com/de/de/images/products/fjaellbo-regal-schwarz__1071961_pe855055_s5.jpg' }],
       ['IKEA BROR Arbeitstisch mit Schubladen', 'regalIndustrie', 85, 40, '#e2cfa6', 60, { rahmen: '#1f1f21', mitte: false, link: 'https://www.ikea.com/de/de/p/bror-arbeitstisch-mit-schubladen-schwarz-kiefersperrholz-70494300/', notiz: 'BROR Arbeitstisch schwarz/Kiefernsperrholz: 85 B × 40 T × 89 H cm, 4 Metallschubladen (innen ca. 74 × 37 cm, 16 cm hoch). Freifläche vorne = Platz zum Herausziehen der Schubladen.', foto: 'https://www.ikea.com/de/de/images/products/bror-arbeitstisch-mit-schubladen-schwarz-kiefersperrholz__1041758_pe841146_s5.jpg' }],
       ['IKEA BROR Schrank mit Türen (schwarz)', 'kommode', 85, 40, '#1f1f21', 70, { link: 'https://www.ikea.com/de/de/p/bror-schrank-mit-tueren-schwarz-50494297/', notiz: 'BROR Schrank mit Türen, schwarz: 85 B × 40 T × 191 H cm. Freifläche vorne = Platz für die Türen.', foto: 'https://www.ikea.com/de/de/images/products/bror-schrank-mit-tueren-schwarz__1041747_pe841137_s5.jpg' }],
+      ['IKEA MALM Kommode 6 Schubl. + Aufsatzschrank (schwarzbraun)', 'kommodeAufsatz', 160, 48, '#2b2420', 70, { link: 'https://www.ikea.com/de/de/p/malm-kommode-mit-6-schubladen-schwarzbraun-60403579/', notiz: 'MALM Kommode mit 6 Schubladen, schwarzbraun: 160 B × 48 T × 78 H cm. Darauf rechts ein Schrank mit 2 Türen (ca. 80 breit, Maße geschätzt – bitte messen). Beim Umzug: Aufsatz abnehmen, Schubladen leeren oder sichern.' }],
       ['Kommode mokebo »Die Maßgebende« (anthrazit)', 'kommode', 72, 35, '#2e2f31', 70, { notiz: 'mokebo Sideboard/Kommode »Die Maßgebende«, anthrazit, 4 Schubladen: 72 B × 35 T × 95 H cm.' }],
       ['Kommode Fresh To Go Alicante (graphit)', 'kommode', 81, 41, '#4a4c4f', 70, { notiz: 'Fresh To Go Schubkastenkommode Alicante, graphit, 6 Schubladen (2 klein + 4 groß), Unterflurauszüge aus Metall. Maße geschätzt nach der Alicante-Serie (Tiefe 41 cm, Breite ca. 81 cm) – bitte mit Bestellung/Artikel abgleichen und rechts anpassen.' }],
       ['Schreibtischplatte Büro Tom (Nussbaum)', 'holzplatte', 186, 63.5, '#7a4e2d', 100, { notiz: 'Massivholz-Arbeitsplatte Nussbaum, 186 × 63,5 cm, Stärke 3,8 cm.' }],
