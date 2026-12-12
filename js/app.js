@@ -1290,7 +1290,7 @@
     const gx = alleP.map(q => q[0]), gy = alleP.map(q => q[1]);
     const gesamt = [Math.min(...gx) - 30, Math.min(...gy) - 30, Math.max(...gx) + 30, Math.max(...gy) + 30];
     const datum = new Date().toLocaleDateString('de-DE');
-    let html = `<div class="druck-leiste"><b>Druckansicht für die Umzugshelfer</b><span>Querformat · Plan, Räume und Fotos</span><button data-druck="los" class="primaer">🖨 Drucken</button><button data-druck="zu">Schließen</button></div>`;
+    let html = `<div class="druck-leiste"><b>Druckansicht für die Umzugshelfer</b><span>Querformat · Plan, Räume und Fotos</span><button data-druck="pdf" class="primaer">⬇ Als PDF speichern</button><button data-druck="los">🖨 Drucken</button><button data-druck="zu">Schließen</button></div>`;
     html += `<section class="seite"><h1>Wohin kommt was? <small>${esc(akt().name)} · Stand ${datum}</small></h1>
       <div class="seite-inhalt">${plan(gesamt, bau + tueren + zeichnung(lagen(items), 24) + namenSVG(30))}</div>
       <p class="druck-tipp">Jede Zahl im Plan steht in der Liste auf der Seite des Raums – mit Foto und Maßen. Blass gezeichnete Möbel ohne Zahl kommen nicht mit dem Umzug (werden neu geliefert). Teppiche zuerst hinlegen. Bitte Kartons und Möbel mit dem Raumnamen beschriften.</p></section>`;
@@ -1325,8 +1325,46 @@
   $('#druck').addEventListener('click', e => {
     const b = e.target.closest('[data-druck]'); if (!b) return;
     if (b.dataset.druck === 'los') window.print();
+    else if (b.dataset.druck === 'pdf') pdfSpeichern(b);
     else { $('#druck').hidden = true; $('#druck').innerHTML = ''; document.body.classList.remove('druck-offen'); }
   });
+
+  // ---------- Druckansicht als PDF (Seite für Seite als Bild, klappt auch am Handy) ----------
+  const skriptLaden = src => new Promise((ok, fehler) => {
+    if (document.querySelector(`script[src="${src}"]`)) return ok();
+    const sc = document.createElement('script'); sc.src = src; sc.onload = ok; sc.onerror = fehler; document.head.appendChild(sc);
+  });
+  async function pdfSpeichern(knopf) {
+    if (knopf.disabled) return;
+    const text = knopf.textContent; knopf.disabled = true;
+    const stand = t => { knopf.textContent = t; };
+    try {
+      stand('Lade …');
+      await skriptLaden('https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js');
+      await skriptLaden('https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js');
+      // fremde Bilder als data-URL einbetten, sonst bleiben sie im PDF leer
+      const alsData = async src => { try { const bl = await (await fetch(src)).blob(); return await new Promise(r => { const f = new FileReader(); f.onload = () => r(f.result); f.readAsDataURL(bl); }); } catch (e) { return null; } };
+      for (const img of $('#druck').querySelectorAll('img')) { const src = img.getAttribute('src'); if (src && !src.startsWith('data:')) { const u = await alsData(src); if (u) img.setAttribute('src', u); } }
+      for (const im of $('#druck').querySelectorAll('image')) { const src = im.getAttribute('href'); if (src && !src.startsWith('data:')) { const u = await alsData(src); if (u) im.setAttribute('href', u); } }
+      const seiten = [...$('#druck').querySelectorAll('.seite')];
+      const pdf = new window.jspdf.jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4', compress: true });
+      for (let k = 0; k < seiten.length; k++) {
+        stand(`Seite ${k + 1} / ${seiten.length} …`);
+        const el = seiten[k];
+        const alt = el.getAttribute('style') || '';
+        el.style.cssText = alt + ';width:297mm;height:210mm;max-width:none;min-height:0;margin:0;box-shadow:none;overflow:hidden';
+        const c = await window.html2canvas(el, { scale: 2, backgroundColor: '#ffffff', useCORS: true, logging: false, windowWidth: 1400 });
+        el.setAttribute('style', alt);
+        if (k) pdf.addPage('a4', 'landscape');
+        pdf.addImage(c.toDataURL('image/jpeg', 0.86), 'JPEG', 0, 0, 297, 210);
+      }
+      stand('Speichere …');
+      pdf.save(`Wohnplaner Umzug – ${akt().name || 'Plan'}.pdf`);
+      meldung('PDF gespeichert.');
+    } catch (err) {
+      console.error(err); meldung('PDF konnte nicht erstellt werden. Internetverbindung prüfen.', true);
+    } finally { knopf.disabled = false; knopf.textContent = text; }
+  }
 
   // ---------- Export als Bild ----------
   $('#b-export').addEventListener('click', async () => {
