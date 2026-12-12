@@ -19,7 +19,7 @@
   const m2cm = p => [p[0] * 100, p[1] * 100];
   const G = {
     outline: G0.outline.map(m2cm),
-    rooms: G0.rooms.map(r => ({ name: r.name, poly: r.poly.map(m2cm) })),
+    rooms: [...G0.rooms, ...G0.extra.filter(e => e.art === 'keller')].map(r => ({ name: r.name, poly: r.poly.map(m2cm) })),
     doors: G0.doors.map(d => ({ typ: d.typ, r: d.r.map(v => v * 100), swing: d.swing && { hinge: m2cm(d.swing.hinge), closed: m2cm(d.swing.closed), open: m2cm(d.swing.open) } })),
     windows: G0.windows.map(w => ({ typ: w.typ, r: w.r.map(v => v * 100) })),
     extra: G0.extra.map(e => ({ ...e, poly: e.poly.map(m2cm) })),
@@ -482,7 +482,7 @@
       s += textLabel(cx, cy - px(klein ? 6 : 9), raumName(r), px(klein ? 11 : 15), '#3a3a3a', 0, true).replace(/class="lbl/g, 'class="lbl fett');
       s += textLabel(cx, cy + px(klein ? 7 : 10), r.flaeche.toFixed(2).replace('.', ',') + ' m²', px(klein ? 9.5 : 11.5), '#6a6a6a', 0, true);
     });
-    G.extra.forEach(e => {
+    G.extra.filter(e => e.art !== 'keller').forEach(e => {
       const xs = e.poly.map(p => p[0]), ys = e.poly.map(p => p[1]);
       s += textLabel((Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2, e.name, px(13), '#7a7a7a', 0, true);
     });
@@ -1262,7 +1262,7 @@
     const ohne = ['mass', 'text', 'bild', 'notiz'];
     const items = akt().items.filter(i => !ohne.includes(i.zeichnung));
     const bereiche = [...G.rooms.map(r => ({ name: raumName(r), poly: r.poly, box: r.box })),
-      ...G.extra.filter(e => e.art !== 'fremd').map(e => { const xs = e.poly.map(q => q[0]), ys = e.poly.map(q => q[1]); return { name: e.name, poly: e.poly, box: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] }; })];
+      ...G.extra.filter(e => e.art !== 'fremd' && e.art !== 'keller').map(e => { const xs = e.poly.map(q => q[0]), ys = e.poly.map(q => q[1]); return { name: e.name, poly: e.poly, box: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] }; })];
     const gruppen = bereiche.map(b => ({ ...b, items: [] }));
     const rest = { name: 'Ohne Raum', items: [] };
     items.forEach(i => { const g = gruppen.find(b => inPoly(i.x, i.y, b.poly)); (g || rest).items.push(i); });
