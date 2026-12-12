@@ -315,7 +315,7 @@
   function pruefen() {
     konflikte = { items: new Set(), zonen: new Set() };
     if (!ansicht.warnungen) return;
-    const m = akt().items.filter(i => (i.ebene || 'moebel') === 'moebel' && i.zeichnung !== 'mass');
+    const m = akt().items.filter(i => (i.ebene || 'moebel') === 'moebel' && i.zeichnung !== 'mass' && sicht(i));
     const polys = new Map(m.map(i => [i.id, itemPolys(i)]));
     m.forEach(i => { if (polys.get(i.id).some(wandKonflikt)) konflikte.items.add(i.id); });
     for (let a = 0; a < m.length; a++) for (let b = a + 1; b < m.length; b++) {
@@ -525,7 +525,7 @@
 
   function zeichneItems() {
     pruefen();
-    const items = akt().items.filter(i => i.zeichnung !== 'mass');
+    const items = akt().items.filter(i => i.zeichnung !== 'mass' && sicht(i));
     L.boden.innerHTML = items.filter(i => i.ebene === 'boden').map(itemSVG).join('');
     L.moebel.innerHTML = items.filter(i => (i.ebene || 'moebel') === 'moebel').map(itemSVG).join('');
     L.oben.innerHTML = items.filter(i => i.ebene === 'oben').map(itemSVG).join('');
@@ -675,6 +675,7 @@
   const zeiger = new Map();
   let ziehen = null, massVorschau = null;
   const finde = id => akt().items.find(i => i.id === id);
+  const sicht = i => !(ansicht.nurUmzug && i.keinUmzug);
 
   function magnet(it, nx, ny) {
     if (!ansicht.magnet) return [Math.round(nx * 2) / 2, Math.round(ny * 2) / 2];
@@ -695,7 +696,7 @@
     });
     // auch an andere Möbel andocken
     akt().items.forEach(o => {
-      if (o.id === it.id || o.zeichnung === 'mass' || (o.ebene || 'moebel') !== (it.ebene || 'moebel')) return;
+      if (o.id === it.id || o.zeichnung === 'mass' || !sicht(o) || (o.ebene || 'moebel') !== (it.ebene || 'moebel')) return;
       const [a0, b0, a1, b1] = aabb(itemPolys(o));
       if (!(y1 < b0 || y0 > b1)) [[a0 - x1], [a1 - x0], [a0 - x0], [a1 - x1]].forEach(([d]) => { if (Math.abs(d) < tol * .7 && (bx == null || Math.abs(d) < Math.abs(bx))) bx = d; });
       if (!(x1 < a0 || x0 > a1)) [[b0 - y1], [b1 - y0], [b0 - y0], [b1 - y1]].forEach(([d]) => { if (Math.abs(d) < tol * .7 && (by == null || Math.abs(d) < Math.abs(by))) by = d; });
@@ -1194,6 +1195,7 @@
     ansicht[k] = k === 'masse' ? (ansicht.masse + 1) % 3 : !ansicht[k];
     ls.set(LS_ANSICHT, ansicht);
     if (k === 'papagei') papageiZeigen();
+    if (k === 'nurUmzug') { const a = auswahl && finde(auswahl); if (a && !sicht(a)) { auswahl = null; inspektor(); } meldung(ansicht.nurUmzug ? 'Nur Möbel, die mit dem Umzug kommen. Auch in Liste und Druckansicht.' : 'Alle Möbel werden wieder gezeigt.'); }
     ansichtKnoepfe(); zeichneRaster(); zeichneTueren(); zeichneRaumNamen(); zeichneItems();
   }));
 
@@ -1234,7 +1236,7 @@
 
   // ---------- Übersicht / Einkaufsliste ----------
   $('#b-liste').addEventListener('click', () => {
-    const items = akt().items.filter(i => !['mass', 'text'].includes(i.zeichnung));
+    const items = akt().items.filter(i => !['mass', 'text'].includes(i.zeichnung) && sicht(i));
     let summe = 0;
     const zeilen = items.map(i => {
       const r = raumBei(i.x, i.y); if (i.preis) summe += i.preis;
@@ -1260,7 +1262,7 @@
     });
     // Möbel nach Raum gruppieren und durchnummerieren (Räume in Grundriss-Reihenfolge)
     const ohne = ['mass', 'text', 'bild', 'notiz'];
-    const items = akt().items.filter(i => !ohne.includes(i.zeichnung));
+    const items = akt().items.filter(i => !ohne.includes(i.zeichnung) && sicht(i));
     const bereiche = [...G.rooms.map(r => ({ name: raumName(r), poly: r.poly, box: r.box })),
       ...G.extra.filter(e => e.art !== 'fremd' && e.art !== 'keller').map(e => { const xs = e.poly.map(q => q[0]), ys = e.poly.map(q => q[1]); return { name: e.name, poly: e.poly, box: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] }; })];
     const gruppen = bereiche.map(b => ({ ...b, items: [] }));
@@ -1290,7 +1292,7 @@
     const gx = alleP.map(q => q[0]), gy = alleP.map(q => q[1]);
     const gesamt = [Math.min(...gx) - 30, Math.min(...gy) - 30, Math.max(...gx) + 30, Math.max(...gy) + 30];
     const datum = new Date().toLocaleDateString('de-DE');
-    let html = `<div class="druck-leiste"><b>Druckansicht für die Umzugshelfer</b><span>Querformat · Plan, Räume und Fotos</span><button data-druck="pdf" class="primaer">⬇ Als PDF speichern</button><button data-druck="los">🖨 Drucken</button><button data-druck="zu">Schließen</button></div>`;
+    let html = `<div class="druck-leiste"><b>Druckansicht für die Umzugshelfer</b><span>Querformat · Plan, Räume und Fotos${ansicht.nurUmzug ? ' · nur Umzugsmöbel' : ''}</span><button data-druck="pdf" class="primaer">⬇ Als PDF speichern</button><button data-druck="los">🖨 Drucken</button><button data-druck="zu">Schließen</button></div>`;
     html += `<section class="seite"><h1>Wohin kommt was? <small>${esc(akt().name)} · Stand ${datum}</small></h1>
       <div class="seite-inhalt">${plan(gesamt, bau + tueren + zeichnung(lagen(items), 24) + namenSVG(30))}</div>
       <p class="druck-tipp">Jede Zahl im Plan steht in der Liste auf der Seite des Raums – mit Foto und Maßen. Blass gezeichnete Möbel ohne Zahl kommen nicht mit dem Umzug (werden neu geliefert). Teppiche zuerst hinlegen. Bitte Kartons und Möbel mit dem Raumnamen beschriften.</p></section>`;
@@ -1353,7 +1355,9 @@
         const el = seiten[k];
         const alt = el.getAttribute('style') || '';
         el.style.cssText = alt + ';width:297mm;height:210mm;max-width:none;min-height:0;margin:0;box-shadow:none;overflow:hidden';
-        const c = await window.html2canvas(el, { scale: 2, backgroundColor: '#ffffff', useCORS: true, logging: false, windowWidth: 1400 });
+        const c = await window.html2canvas(el, { scale: 1.7, backgroundColor: '#ffffff', useCORS: true, logging: false, windowWidth: 1400,
+          // nur diese Seite klonen, sonst wird bei jeder Seite das ganze Dokument mit allen Fotos verarbeitet
+          ignoreElements: x => (x.classList && x.classList.contains('seite') && x !== el) || (x.parentElement === document.body && x.id !== 'druck') });
         el.setAttribute('style', alt);
         if (k) pdf.addPage('a4', 'landscape');
         pdf.addImage(c.toDataURL('image/jpeg', 0.86), 'JPEG', 0, 0, 297, 210);

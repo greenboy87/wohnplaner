@@ -203,3 +203,6 @@ tfoot td { font-weight: 650; }
 .foto-karte.nicht-umzug { opacity: .6; }
 .druck-leiste button:disabled { opacity: .7; cursor: progress; }
 .raum-seite .druck-tab td:nth-child(3) { min-width: 40mm; }
+button.schalter { display: inline-flex; align-items: center; gap: 7px; }
+button.schalter::before { content: ""; width: 26px; height: 15px; border-radius: 8px; background: #c8ccd4 radial-gradient(circle at 7.5px 50%, #fff 5.5px, transparent 6px); transition: background .15s; flex: none; }
+button.schalter.an::before { background: #2e9e5b radial-gradient(circle at 18.5px 50%, #fff 5.5px, transparent 6px); }
