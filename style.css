@@ -175,8 +175,8 @@ tfoot td { font-weight: 650; }
 .druck-tab th { text-align: left; font-size: 11.5px; color: #666; font-weight: 500; border-bottom: 1.5px solid #333; padding: 3px 6px; }
 .druck-tab td { border-bottom: 1px solid #ddd; padding: 4px 6px; vertical-align: middle; }
 .druck-tab td.nr span { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: #1f2a44; color: #fff; font-weight: 700; }
-.druck-tab td.bild { width: 64px; }
-.druck-tab td.bild img { display: block; max-width: 60px; max-height: 46px; object-fit: contain; }
+.druck-tab td.bild { width: calc(var(--fh, 46px) * 1.2 + 8px); }
+.druck-tab td.bild img { display: block; max-width: calc(var(--fh, 46px) * 1.2); max-height: var(--fh, 46px); object-fit: contain; }
 .druck-tab td.mass { white-space: nowrap; }
 .druck-tab .klein { font-size: 11.5px; color: #8a5a00; }
 @media (max-width: 700px) { .seite-inhalt { flex-direction: column; } }
@@ -202,3 +202,4 @@ tfoot td { font-weight: 650; }
 .foto-karte .nr { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: #1f2a44; color: #fff; font-weight: 700; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .foto-karte.nicht-umzug { opacity: .6; }
 .druck-leiste button:disabled { opacity: .7; cursor: progress; }
+.raum-seite .druck-tab td:nth-child(3) { min-width: 40mm; }

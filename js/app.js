@@ -1308,7 +1308,7 @@
       }).join('') + (neu.length ? `<tr class="nicht-umzug"><td colspan="4"><b>Nicht vom Umzug</b> (wird neu geliefert/gekauft): ${neu.map(i => esc(i.name)).join(' · ')}</td></tr>` : '');
       html += `<section class="seite raum-seite"><h1>${esc(g.name)} <small>${umz.length} ${umz.length === 1 ? 'Teil' : 'Teile'} zum Umzug</small></h1>
         <div class="seite-inhalt"><div class="raum-plan">${plan(box, bau + tueren + zeichnung(lagen(g.items), r))}</div>
-        <table class="druck-tab"><thead><tr><th>Nr.</th><th>Foto</th><th>Was</th><th>Maße (B × T × H)</th></tr></thead><tbody>${zeilen}</tbody></table></div></section>`;
+        <table class="druck-tab" style="--fh:${Math.max(46, Math.min(150, Math.floor((590 - (neu.length ? 50 : 0)) / Math.max(1, umz.length)) - 10))}px"><thead><tr><th>Nr.</th><th>Foto</th><th>Was</th><th>Maße (B × T × H)</th></tr></thead><tbody>${zeilen}</tbody></table></div></section>`;
     });
     // Fotos groß: 6 pro Seite, in Nummern-Reihenfolge (Umzugsmöbel zuerst)
     const mitFoto = gruppen.flatMap(g => g.items.map(i => ({ i, raum: g.name }))).filter(x => fotoVon(x.i))
