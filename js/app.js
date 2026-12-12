@@ -1295,7 +1295,7 @@
     let html = `<div class="druck-leiste"><b>Druckansicht für die Umzugshelfer</b><span>Querformat · Plan, Räume und Fotos${ansicht.nurUmzug ? ' · nur Umzugsmöbel' : ''}</span><button data-druck="pdf" class="primaer">⬇ Als PDF speichern</button><button data-druck="los">🖨 Drucken</button><button data-druck="zu">Schließen</button></div>`;
     html += `<section class="seite"><h1>Wohin kommt was? <small>${esc(akt().name)} · Stand ${datum}</small></h1>
       <div class="seite-inhalt">${plan(gesamt, bau + tueren + zeichnung(lagen(items), 24) + namenSVG(30))}</div>
-      <p class="druck-tipp">Jede Zahl im Plan steht in der Liste auf der Seite des Raums – mit Foto und Maßen. Blass gezeichnete Möbel ohne Zahl kommen nicht mit dem Umzug (werden neu geliefert). Teppiche zuerst hinlegen. Bitte Kartons und Möbel mit dem Raumnamen beschriften.</p></section>`;
+      <p class="druck-tipp">Jede Zahl im Plan steht in der Liste auf der Seite des Raums – mit Foto und Maßen.${ansicht.nurUmzug ? '' : ' Blass gezeichnete Möbel ohne Zahl kommen nicht mit dem Umzug (werden neu geliefert).'} Teppiche zuerst hinlegen. Bitte Kartons und Möbel mit dem Raumnamen beschriften.</p></section>`;
     gruppen.filter(g => g.items.length).forEach(g => {
       const pts = g.poly ? [...g.poly] : [];
       g.items.forEach(i => itemPolys(i).forEach(q => pts.push(...q)));
