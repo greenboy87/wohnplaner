@@ -54,7 +54,7 @@
   };
   let daten = ls.get(LS) || { setups: {}, aktuell: null, eigene: [], eigeneStand: 0, hochgeladen: {} };
   daten.eigene = daten.eigene || []; daten.hochgeladen = daten.hochgeladen || {};
-  const ANSICHT_STD = { masse: 1, namen: true, moebelmasse: true, abstaende: true, zonen: true, tueren: true, raster: false, magnet: true, warnungen: true, papagei: true };
+  const ANSICHT_STD = { masse: 1, namen: true, moebelmasse: true, abstaende: true, zonen: true, tueren: true, raster: false, magnet: true, warnungen: true, papagei: true, moebel: true };
   let ansicht = Object.assign({}, ANSICHT_STD, ls.get(LS_ANSICHT) || {});
 
   function neuesSetup(name) {
@@ -315,7 +315,7 @@
   function pruefen() {
     konflikte = { items: new Set(), zonen: new Set() };
     if (!ansicht.warnungen) return;
-    const m = akt().items.filter(i => (i.ebene || 'moebel') === 'moebel' && i.zeichnung !== 'mass' && sicht(i));
+    const m = akt().items.filter(i => (i.ebene || 'moebel') === 'moebel' && i.zeichnung !== 'mass' && zeigen(i));
     const polys = new Map(m.map(i => [i.id, itemPolys(i)]));
     m.forEach(i => { if (polys.get(i.id).some(wandKonflikt)) konflikte.items.add(i.id); });
     for (let a = 0; a < m.length; a++) for (let b = a + 1; b < m.length; b++) {
@@ -525,7 +525,7 @@
 
   function zeichneItems() {
     pruefen();
-    const items = akt().items.filter(i => i.zeichnung !== 'mass' && sicht(i));
+    const items = akt().items.filter(i => i.zeichnung !== 'mass' && zeigen(i));
     L.boden.innerHTML = items.filter(i => i.ebene === 'boden').map(itemSVG).join('');
     L.moebel.innerHTML = items.filter(i => (i.ebene || 'moebel') === 'moebel').map(itemSVG).join('');
     L.oben.innerHTML = items.filter(i => i.ebene === 'oben').map(itemSVG).join('');
@@ -676,6 +676,8 @@
   let ziehen = null, massVorschau = null;
   const finde = id => akt().items.find(i => i.id === id);
   const sicht = i => !(ansicht.nurUmzug && i.keinUmzug);
+  // nur Bildschirm: Möbel ganz ausblenden, damit man die Wand- und Detailmaße lesen kann
+  const zeigen = i => ansicht.moebel !== false && sicht(i);
 
   function magnet(it, nx, ny) {
     if (!ansicht.magnet) return [Math.round(nx * 2) / 2, Math.round(ny * 2) / 2];
@@ -1195,6 +1197,7 @@
     ansicht[k] = k === 'masse' ? (ansicht.masse + 1) % 3 : !ansicht[k];
     ls.set(LS_ANSICHT, ansicht);
     if (k === 'papagei') papageiZeigen();
+    if (k === 'moebel') { const a = auswahl && finde(auswahl); if (a && a.zeichnung !== 'mass' && !zeigen(a)) { auswahl = null; inspektor(); } }
     if (k === 'nurUmzug') { const a = auswahl && finde(auswahl); if (a && !sicht(a)) { auswahl = null; inspektor(); } meldung(ansicht.nurUmzug ? 'Nur Möbel, die mit dem Umzug kommen. Auch in Liste und Druckansicht.' : 'Alle Möbel werden wieder gezeigt.'); }
     ansichtKnoepfe(); zeichneRaster(); zeichneTueren(); zeichneRaumNamen(); zeichneItems();
   }));
