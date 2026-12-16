@@ -1329,11 +1329,19 @@
       `<circle cx="${i.x}" cy="${i.y}" r="${r}" fill="#1f2a44" stroke="#fff" stroke-width="${r * .18}"/><text x="${i.x}" y="${i.y}" font-size="${r * 1.15}" text-anchor="middle" dominant-baseline="central" fill="#fff" class="lbl fett">${nr.get(i.id)}</text>`).join('');
     const namenSVG = fs => bereiche.map(b => {
       // Raumname in die Mitte des Raums (bei L-Formen: Mitte des größten Rechtecks um den Mittelpunkt)
+      // … und dabei keine Nummer verdecken: nächste freie Stelle zur Mitte suchen
       let cx = (b.box[0] + b.box[2]) / 2, cy = (b.box[1] + b.box[3]) / 2;
-      if (!inPoly(cx, cy, b.poly)) { const xs = b.poly.map(q => q[0]), ys = b.poly.map(q => q[1]); let best = null;
-        for (let gx = Math.min(...xs) + 20; gx < Math.max(...xs); gx += 10) for (let gy = Math.min(...ys) + 20; gy < Math.max(...ys); gy += 10)
-          if (inPoly(gx, gy, b.poly)) { const d = Math.hypot(gx - cx, gy - cy); if (!best || d < best[2]) best = [gx, gy, d]; }
-        if (best) [cx, cy] = best; }
+      const bw0 = b.name.length * fs * .62 + fs * .9, bh0 = fs * 1.45;
+      const kreise = gruppen.flatMap(g => g.items).filter(i => nr.has(i.id)).map(i => [i.x, i.y, 24]);
+      const frei = (x, y) => inPoly(x - bw0 / 2, y - bh0 / 2, b.poly) && inPoly(x + bw0 / 2, y - bh0 / 2, b.poly) && inPoly(x - bw0 / 2, y + bh0 / 2, b.poly) && inPoly(x + bw0 / 2, y + bh0 / 2, b.poly)
+        && kreise.every(([px, py, r]) => Math.abs(px - x) > bw0 / 2 + r + 4 || Math.abs(py - y) > bh0 / 2 + r + 4);
+      if (!frei(cx, cy)) { const xs = b.poly.map(q => q[0]), ys = b.poly.map(q => q[1]); let best = null, notfall = null;
+        for (let gx = Math.min(...xs) + 10; gx < Math.max(...xs); gx += 8) for (let gy = Math.min(...ys) + 10; gy < Math.max(...ys); gy += 8) {
+          const d = Math.hypot(gx - cx, gy - cy);
+          if (frei(gx, gy)) { if (!best || d < best[2]) best = [gx, gy, d]; }
+          else if (inPoly(gx, gy, b.poly) && (!notfall || d < notfall[2])) notfall = [gx, gy, d];
+        }
+        const w = best || (inPoly(cx, cy, b.poly) ? null : notfall); if (w) [cx, cy] = w; }
       const t = `x="${cx}" y="${cy}" font-size="${fs}" text-anchor="middle" dominant-baseline="central"`;
       const bw = b.name.length * fs * .62 + fs * .9, bh = fs * 1.45;
       return `<rect x="${cx - bw / 2}" y="${cy - bh / 2}" width="${bw}" height="${bh}" rx="${fs * .35}" fill="#fff" fill-opacity=".9" stroke="#1f2a44" stroke-opacity=".35" stroke-width="1.5"/><text ${t} class="lbl fett" fill="#1f2a44">${esc(b.name)}</text>`;
