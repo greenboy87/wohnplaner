@@ -1304,7 +1304,9 @@
     const alt = (sec.getAttribute('style') || '').replace(/;?--uf:[^;]*/g, '');
     sec.style.cssText = alt + ';width:297mm;height:210mm;max-width:none;min-height:0;overflow:hidden';
     let f = 1; sec.style.setProperty('--uf', f);
-    while (sec.scrollHeight > sec.clientHeight + 1 && f > 0.5) { f = Math.round((f - 0.04) * 100) / 100; sec.style.setProperty('--uf', f); }
+    const zuHoch = () => { const r = sec.getBoundingClientRect(), unten = r.bottom - parseFloat(getComputedStyle(sec).paddingBottom);
+      return sec.scrollHeight > sec.clientHeight + 1 || [...sec.querySelectorAll('*')].some(e => e.getBoundingClientRect().bottom > unten + 1); };
+    while (zuHoch() && f > 0.5) { f = Math.round((f - 0.04) * 100) / 100; sec.style.setProperty('--uf', f); }
     sec.setAttribute('style', alt + `;--uf:${f}`);
   }
   function druckAnsicht() {
