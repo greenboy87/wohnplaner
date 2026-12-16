@@ -1328,9 +1328,13 @@
     const zeichnung = (liste, r) => liste.map(i => i.keinUmzug ? `<g opacity=".28">${itemSVG(i)}</g>` : itemSVG(i)).join('') + liste.filter(i => !i.keinUmzug).map(i =>
       `<circle cx="${i.x}" cy="${i.y}" r="${r}" fill="#1f2a44" stroke="#fff" stroke-width="${r * .18}"/><text x="${i.x}" y="${i.y}" font-size="${r * 1.15}" text-anchor="middle" dominant-baseline="central" fill="#fff" class="lbl fett">${nr.get(i.id)}</text>`).join('');
     const namenSVG = fs => bereiche.map(b => {
-      let cx = (b.box[0] + b.box[2]) / 2, cy = b.box[1] + fs * 1.3;
-      if (!inPoly(cx, cy, b.poly)) { cx = b.poly[0][0] + 60; cy = b.poly[0][1] + fs * 1.3; }
-      const t = `x="${cx}" y="${cy}" font-size="${fs}" text-anchor="middle"`;
+      // Raumname in die Mitte des Raums (bei L-Formen: Mitte des größten Rechtecks um den Mittelpunkt)
+      let cx = (b.box[0] + b.box[2]) / 2, cy = (b.box[1] + b.box[3]) / 2;
+      if (!inPoly(cx, cy, b.poly)) { const xs = b.poly.map(q => q[0]), ys = b.poly.map(q => q[1]); let best = null;
+        for (let gx = Math.min(...xs) + 20; gx < Math.max(...xs); gx += 10) for (let gy = Math.min(...ys) + 20; gy < Math.max(...ys); gy += 10)
+          if (inPoly(gx, gy, b.poly)) { const d = Math.hypot(gx - cx, gy - cy); if (!best || d < best[2]) best = [gx, gy, d]; }
+        if (best) [cx, cy] = best; }
+      const t = `x="${cx}" y="${cy}" font-size="${fs}" text-anchor="middle" dominant-baseline="central"`;
       return `<text ${t} class="lbl halo fett">${esc(b.name)}</text><text ${t} class="lbl fett" fill="#2a2a2a">${esc(b.name)}</text>`;
     }).join('');
     const plan = (box, inhalt) => {
