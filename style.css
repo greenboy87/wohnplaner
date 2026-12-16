@@ -117,7 +117,7 @@ body.werkzeug-mass #plan { cursor: crosshair; }
 .tipps li { margin-bottom: 4px; }
 
 /* Dialog */
-#dlg { position: fixed; inset: 0; background: rgba(20,26,40,.45); display: grid; place-items: center; z-index: 50; padding: 16px; }
+#dlg { position: fixed; inset: 0; background: rgba(20,26,40,.45); display: grid; place-items: center; z-index: 80; padding: 16px; }
 #dlg[hidden] { display: none; }
 .dlg-box { background: #fff; border-radius: 14px; padding: 18px 20px; width: min(420px, 100%); max-height: 88vh; overflow-y: auto; box-shadow: 0 10px 40px rgba(0,0,0,.25); }
 .dlg-box.breit { width: min(760px, 100%); }
