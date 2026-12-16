@@ -1266,7 +1266,7 @@
     const karte = (titel, o, klasse) => `<div class="umzug-karte ${klasse}"><h2>${titel}</h2><dl>${UMZUG_FELDER.filter(([k]) => (o?.[k] || '').trim()).map(([k, l]) => `<dt>${l}</dt><dd>${mehrzeilig(o[k].trim())}</dd>`).join('')}</dl>${o?.bild && bildURL.get(o.bild) ? `<img class="umzug-bild" src="${bildURL.get(o.bild)}" alt="">` : ''}</div>`;
     return `<section class="seite umzug-seite"><h1>Infos für das Umzugsunternehmen${u.termin ? ` <small>Umzugstermin: ${esc(u.termin)}</small>` : ''}</h1>
       <div class="umzug-reihe">${karte('Auszug – hier wird geladen', u.von, 'von')}<div class="umzug-pfeil">➜</div>${karte('Einzug – hier wird ausgeladen', u.nach, 'nach')}</div>
-      ${(u.extra || '').trim() ? `<div class="umzug-extra"><h2>Außerdem mitnehmen – groß oder schwer</h2>${(u.extraZiel || '').trim() ? `<p class="umzug-ziel">➜ ${esc(u.extraZiel.trim())}</p>` : ''}<ul>${u.extra.split('\n').map(z => z.replace(/^[-•·*]\s*/, '').trim()).filter(Boolean).map(z => `<li>${esc(z)}</li>`).join('')}</ul></div>` : ''}
+      ${(u.extra || '').trim() ? `<div class="umzug-extra"><h2>Zusätzlich zu den Möbeln: große und schwere Teile</h2>${(u.extraZiel || '').trim() ? `<p class="umzug-ziel">➜ ${esc(u.extraZiel.trim())}</p>` : ''}<ul>${u.extra.split('\n').map(z => z.replace(/^[-•·*]\s*/, '').trim()).filter(Boolean).map(z => `<li>${esc(z)}</li>`).join('')}</ul></div>` : ''}
       ${(u.hinweis || '').trim() ? `<div class="umzug-hinweis"><b>Bitte beachten:</b> ${mehrzeilig(u.hinweis.trim())}</div>` : ''}
     </section>`;
   }
@@ -1278,7 +1278,7 @@
       <p class="hinweis">Erscheint als erste Seite in Druckansicht und PDF. Wird nur in deinem Plan gespeichert, nicht öffentlich.</p>
       ${feld('Umzugstermin', `<input id="u-termin" value="${esc(u.termin || '')}" placeholder="z. B. Sa, 9. Januar, ab 8 Uhr">`)}
       ${feldBlock('von', 'Auszug (von)')}${feldBlock('nach', 'Einzug (nach)')}
-      ${feld('Außerdem mitnehmen (groß/schwer, je Zeile ein Teil)', `<textarea id="u-extra" rows="5">${esc(u.extra || '')}</textarea>`)}
+      ${feld('Zusätzlich zu den Möbeln: große/schwere Teile (je Zeile ein Teil)', `<textarea id="u-extra" rows="5">${esc(u.extra || '')}</textarea>`)}
       ${feld('Wohin damit? (für die Liste oben)', `<input id="u-extraZiel" value="${esc(u.extraZiel || '')}" placeholder="z. B. alles in die Garage">`)}
       ${feld('Allgemeine Hinweise', `<textarea id="u-hinweis" rows="2">${esc(u.hinweis || '')}</textarea>`)}
       <div class="knoepfe"><button data-u="ok" class="primaer">Speichern</button><button data-zu>Abbrechen</button></div>`, true);
