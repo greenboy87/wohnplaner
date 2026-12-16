@@ -206,3 +206,16 @@ tfoot td { font-weight: 650; }
 button.schalter { display: inline-flex; align-items: center; gap: 7px; }
 button.schalter::before { content: ""; width: 26px; height: 15px; border-radius: 8px; background: #c8ccd4 radial-gradient(circle at 7.5px 50%, #fff 5.5px, transparent 6px); transition: background .15s; flex: none; }
 button.schalter.an::before { background: #2e9e5b radial-gradient(circle at 18.5px 50%, #fff 5.5px, transparent 6px); }
+
+/* Umzugsinfos-Seite */
+.umzug-reihe { display: flex; align-items: stretch; gap: 14px; margin-top: 10px; }
+.umzug-karte { flex: 1; border: 2px solid #1f2a44; border-radius: 12px; padding: 14px 18px; }
+.umzug-karte.nach { border-color: #2e7d4f; }
+.umzug-karte h2 { margin: 0 0 10px; font-size: 18px; color: #1f2a44; }
+.umzug-karte.nach h2 { color: #2e7d4f; }
+.umzug-karte dl { margin: 0; display: grid; grid-template-columns: max-content 1fr; gap: 8px 14px; }
+.umzug-karte dt { font-weight: 650; color: #555; font-size: 13px; padding-top: 2px; }
+.umzug-karte dd { margin: 0; font-size: 16px; line-height: 1.4; }
+.umzug-pfeil { align-self: center; font-size: 34px; color: #1f2a44; }
+.umzug-hinweis { margin-top: 16px; padding: 10px 14px; background: #fff6d6; border-radius: 10px; font-size: 15px; }
+.dlg-box h4 { margin: 14px 0 4px; }

@@ -92,7 +92,7 @@
 
   // ---------- Speichern & Verlauf ----------
   let verlauf = [], zukunft = [];
-  const schnapp = () => JSON.stringify({ items: akt().items, raeume: akt().raeume });
+  const schnapp = () => JSON.stringify({ items: akt().items, raeume: akt().raeume, umzug: akt().umzug });
   let letzterStand = schnapp();
   // Zeitstempel je Möbel, damit zwei Geräte sich beim Abgleich nicht gegenseitig überschreiben
   const ohneT = i => { const { t, ...r } = i; return JSON.stringify(r); };
@@ -104,6 +104,7 @@
     const ids = new Set(s.items.map(i => i.id));
     (alt.items || []).forEach(i => { if (!ids.has(i.id)) (s.weg = s.weg || {})[i.id] = t; });
     if (JSON.stringify(alt.raeume || {}) !== JSON.stringify(s.raeume || {})) s.raeumeT = t;
+    if (JSON.stringify(alt.umzug || {}) !== JSON.stringify(s.umzug || {})) s.umzugT = t;
   }
   // Zwei Stände einer Variante zusammenführen: je Möbel gewinnt die jüngere Änderung
   function zusammenfuehren(lok, wolke) {
@@ -114,8 +115,8 @@
     const nimm = (a, b) => { if (!a) return b; if (!b) return a; const ta = a.t || 0, tb = b.t || 0; return ta > tb ? a : tb > ta ? b : (lokNeuer ? a : b); };
     const reihe = [...lok.items.map(i => i.id), ...wolke.items.map(i => i.id).filter(id => !lm.has(id))];
     const items = reihe.map(id => nimm(lm.get(id), wm.get(id))).filter(i => !(weg[i.id] >= (i.t || 0)));
-    const rl = (lok.raeumeT || 0) >= (wolke.raeumeT || 0);
-    return { ...(lokNeuer ? lok : wolke), items, weg, raeume: rl ? lok.raeume : wolke.raeume, raeumeT: Math.max(lok.raeumeT || 0, wolke.raeumeT || 0), stand: Math.max(lok.stand || 0, wolke.stand || 0) };
+    const rl = (lok.raeumeT || 0) >= (wolke.raeumeT || 0), ul = (lok.umzugT || 0) >= (wolke.umzugT || 0);
+    return { ...(lokNeuer ? lok : wolke), items, weg, raeume: rl ? lok.raeume : wolke.raeume, raeumeT: Math.max(lok.raeumeT || 0, wolke.raeumeT || 0), umzug: ul ? lok.umzug : wolke.umzug, umzugT: Math.max(lok.umzugT || 0, wolke.umzugT || 0), stand: Math.max(lok.stand || 0, wolke.stand || 0) };
   }
   function aenderung(ohneVerlauf) {
     if (schnapp() === letzterStand) return;
@@ -1254,6 +1255,35 @@
 
   // ---------- Druckansicht für die Umzugshelfer ----------
   // Seite 1: ganzer Grundriss mit Nummern, danach je Raum ein Ausschnitt + Liste mit Foto und Maßen.
+  // ---------- Umzugsinfos (Von / Nach) für das Unternehmen – nur im privaten Plan gespeichert ----------
+  const UMZUG_FELDER = [['adresse', 'Adresse'], ['etage', 'Stockwerk'], ['groesse', 'Wohnungsgröße'], ['zugang', 'Zugang / Tragewege'], ['parken', 'Parken / Halteplatz']];
+  const mehrzeilig = t => esc(t).replace(/\n/g, '<br>');
+  function umzugSeite() {
+    const u = akt().umzug || {};
+    const voll = o => o && UMZUG_FELDER.some(([k]) => (o[k] || '').trim());
+    if (!voll(u.von) && !voll(u.nach) && !(u.termin || '').trim() && !(u.hinweis || '').trim()) return '';
+    const karte = (titel, o, klasse) => `<div class="umzug-karte ${klasse}"><h2>${titel}</h2><dl>${UMZUG_FELDER.filter(([k]) => (o?.[k] || '').trim()).map(([k, l]) => `<dt>${l}</dt><dd>${mehrzeilig(o[k].trim())}</dd>`).join('')}</dl></div>`;
+    return `<section class="seite umzug-seite"><h1>Infos für das Umzugsunternehmen${u.termin ? ` <small>Umzugstermin: ${esc(u.termin)}</small>` : ''}</h1>
+      <div class="umzug-reihe">${karte('Auszug – hier wird geladen', u.von, 'von')}<div class="umzug-pfeil">➜</div>${karte('Einzug – hier wird ausgeladen', u.nach, 'nach')}</div>
+      ${(u.hinweis || '').trim() ? `<div class="umzug-hinweis"><b>Bitte beachten:</b> ${mehrzeilig(u.hinweis.trim())}</div>` : ''}
+    </section>`;
+  }
+  function umzugDialog() {
+    const u = akt().umzug || {};
+    const feldBlock = (seite, titel) => `<h4>${titel}</h4>` + UMZUG_FELDER.map(([k, l]) => feld(l, `<textarea id="u-${seite}-${k}" rows="${k === 'adresse' || k === 'etage' || k === 'groesse' ? 1 : 2}">${esc(u[seite]?.[k] || '')}</textarea>`)).join('');
+    dialog(`<h3>Umzugsinfos für das Unternehmen</h3>
+      <p class="hinweis">Erscheint als erste Seite in Druckansicht und PDF. Wird nur in deinem Plan gespeichert, nicht öffentlich.</p>
+      ${feld('Umzugstermin', `<input id="u-termin" value="${esc(u.termin || '')}" placeholder="z. B. Sa, 9. Januar, ab 8 Uhr">`)}
+      ${feldBlock('von', 'Auszug (von)')}${feldBlock('nach', 'Einzug (nach)')}
+      ${feld('Allgemeine Hinweise', `<textarea id="u-hinweis" rows="2">${esc(u.hinweis || '')}</textarea>`)}
+      <div class="knoepfe"><button data-u="ok" class="primaer">Speichern</button><button data-zu>Abbrechen</button></div>`, true);
+    $('#dlg').querySelector('[data-u="ok"]').onclick = () => {
+      const w = id => ($('#' + id)?.value || '').trim();
+      const neu = { termin: w('u-termin'), hinweis: w('u-hinweis') };
+      ['von', 'nach'].forEach(sd => { neu[sd] = {}; UMZUG_FELDER.forEach(([k]) => { neu[sd][k] = w(`u-${sd}-${k}`); }); });
+      akt().umzug = neu; aenderung(); dialogZu(); druckAnsicht();
+    };
+  }
   function druckAnsicht() {
     const vorher = { auswahl, raumAuswahl, konfl: konflikte };
     auswahl = null; raumAuswahl = null; konflikte = { items: new Set(), zonen: new Set() };
@@ -1299,7 +1329,8 @@
     const gx = alleP.map(q => q[0]), gy = alleP.map(q => q[1]);
     const gesamt = [Math.min(...gx) - 30, Math.min(...gy) - 30, Math.max(...gx) + 30, Math.max(...gy) + 30];
     const datum = new Date().toLocaleDateString('de-DE');
-    let html = `<div class="druck-leiste"><b>Druckansicht für die Umzugshelfer</b><span>Querformat · Plan, Räume und Fotos${ansicht.nurUmzug ? ' · nur Umzugsmöbel' : ''}</span><button data-druck="pdf" class="primaer">⬇ Als PDF speichern</button><button data-druck="los">🖨 Drucken</button><button data-druck="zu">Schließen</button></div>`;
+    let html = `<div class="druck-leiste"><b>Druckansicht für die Umzugshelfer</b><span>Querformat · Plan, Räume und Fotos${ansicht.nurUmzug ? ' · nur Umzugsmöbel' : ''}</span><button data-druck="infos">✎ Umzugsinfos</button><button data-druck="pdf" class="primaer">⬇ Als PDF speichern</button><button data-druck="los">🖨 Drucken</button><button data-druck="zu">Schließen</button></div>`;
+    html += umzugSeite();
     html += `<section class="seite"><h1>Wohin kommt was? <small>${esc(akt().name)} · Stand ${datum}</small></h1>
       <div class="seite-inhalt">${plan(gesamt, bau + tueren + zeichnung(lagen(items), 24) + namenSVG(30))}</div>
       <p class="druck-tipp">Jede Zahl im Plan steht in der Liste auf der Seite des Raums – mit Foto und Maßen.${ansicht.nurUmzug ? '' : ' Blass gezeichnete Möbel ohne Zahl kommen nicht mit dem Umzug (werden neu geliefert).'} Teppiche zuerst hinlegen. Bitte Kartons und Möbel mit dem Raumnamen beschriften.</p></section>`;
@@ -1333,6 +1364,7 @@
   $('#b-druck').addEventListener('click', druckAnsicht);
   $('#druck').addEventListener('click', e => {
     const b = e.target.closest('[data-druck]'); if (!b) return;
+    if (b.dataset.druck === 'infos') { umzugDialog(); return; }
     if (b.dataset.druck === 'los') window.print();
     else if (b.dataset.druck === 'pdf') pdfSpeichern(b);
     else { $('#druck').hidden = true; $('#druck').innerHTML = ''; document.body.classList.remove('druck-offen'); }
