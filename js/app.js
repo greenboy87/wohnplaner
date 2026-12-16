@@ -11,6 +11,7 @@
   // Höhe: aus dem Feld, sonst aus der Notiz („… × 191 H cm“ / „Höhe 70 cm“)
   const hoeheAusText = t => { const m = String(t || '').match(/(\d+(?:[.,]\d+)?)\s*H\s*cm/) || String(t || '').match(/Höhe\s*(\d+(?:[.,]\d+)?)\s*cm/); return m ? parseFloat(m[1].replace(',', '.')) : 0; };
   const hoeheVon = i => i.hoehe || hoeheAusText(i.notiz);
+  const notizSchriftAuto = w => Math.max(5, Math.min(10, w / 10));
   const massTxt = (w, h, hoe) => `${fmtCm(w)} × ${fmtCm(h)}${hoe ? ' × ' + fmtCm(hoe) : ''}`;
   const rad = d => d * Math.PI / 180;
 
@@ -502,7 +503,7 @@
       const fn = V.Z[it.zeichnung] || V.Z.rechteck;
       inner = fn(w, h, f, it);
       if (it.zeichnung === 'notiz') {
-        const fs = Math.max(5, Math.min(10, w / 10));
+        const fs = it.schrift || notizSchriftAuto(w);
         const zeilen = umbrechen((it.link ? '🔗 ' : '') + it.name, Math.floor(w / (fs * .55))).slice(0, Math.floor(h / (fs * 1.25)));
         inner += zeilen.map((z, k) => `<text x="${-w / 2 + 5}" y="${-h / 2 + fs * 1.3 * (k + 1)}" font-size="${fs}" fill="#4a4320" ${k === 0 ? 'class="fett"' : ''}>${esc(z)}</text>`).join('');
       }
@@ -980,6 +981,7 @@
       </div>
       <div class="knoepfe klein"><button data-a="r-90">⟲ 90°</button><button data-a="r90">⟳ 90°</button><button data-a="spiegel">⇋ Spiegeln</button></div>
       ${it.palette ? feld('Lieferbare Farben', `<div class="farben">${it.palette.map(([n, c]) => `<button class="farbe${c.toLowerCase() === String(it.farbe).toLowerCase() ? ' an' : ''}" data-farbe="${c}" style="background:${c}" title="${esc(n)}"></button>`).join('')}<span class="hinweis" style="margin:0 0 0 4px">${esc((it.palette.find(([, c]) => c.toLowerCase() === String(it.farbe).toLowerCase()) || ['eigene Farbe'])[0])}</span></div>`) : ''}
+      ${it.zeichnung === 'notiz' ? feld('Schriftgröße', `<div class="mit-knopf"><input id="i-schrift" type="range" min="4" max="40" step="1" value="${Math.round(it.schrift || notizSchriftAuto(it.w))}"><span id="i-schrift-wert" class="hinweis" style="margin:0 0 0 6px;min-width:3em">${it.schrift ? Math.round(it.schrift) : 'auto'}</span><button data-a="schrift-auto" title="Automatische Größe">auto</button></div>`) : ''}
       ${it.zeichnung !== 'bild' ? feld('Farbe', farbFeld('i-farbe', it.farbe, FARBEN)) : ''}
       ${feld('Deckkraft', `<input id="i-deck" type="range" min="0.15" max="1" step="0.05" value="${it.deckkraft ?? 1}">`)}
       ${feld('Ebene', `<select id="i-ebene"><option value="boden"${it.ebene === 'boden' ? ' selected' : ''}>Boden (Teppich – darf überlappen)</option><option value="moebel"${(it.ebene || 'moebel') === 'moebel' ? ' selected' : ''}>Möbel</option><option value="oben"${it.ebene === 'oben' ? ' selected' : ''}>Obenauf (Notiz/Bild)</option></select>`)}
@@ -1049,6 +1051,7 @@
       case 'i-link': it.link = v.trim(); { const b = insp.querySelector('[data-a="link"]'); if (b) b.disabled = !it.link; } break;
       case 'i-preis': it.preis = isNaN(n) ? undefined : n; break;
       case 'i-notiz': it.notiz = v; break;
+      case 'i-schrift': if (n > 0) { it.schrift = n; const sw = $('#i-schrift-wert'); if (sw) sw.textContent = n; } break;
       default: return;
     }
     neuZeichnenBald(true);
@@ -1086,6 +1089,7 @@
       case 'r90': drehen(90); break;
       case 'r-90': drehen(-90); break;
       case 'spiegel': if (it) { it.spiegel = !it.spiegel; aenderung(); zeichneItems(); } break;
+      case 'schrift-auto': if (it) { delete it.schrift; aenderung(); zeichneItems(); inspektor(); } break;
       case 'vorne': reihenfolge(true); break;
       case 'hinten': reihenfolge(false); break;
       case 'link': if (it && it.link) window.open(it.link, '_blank', 'noopener'); break;
