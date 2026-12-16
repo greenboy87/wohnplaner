@@ -181,8 +181,9 @@
       bildURL.set(id, URL.createObjectURL(new Blob([arr], { type: mime })));
     } catch (e) { bildURL.set(id, dataUrl); }
   }
+  const umzugBilder = st => [st?.umzug?.von?.bild, st?.umzug?.nach?.bild].filter(Boolean);
   async function bilderLaden() {
-    const fehlend = [...new Set(akt().items.flatMap(i => [i.bild, i.fotoBild]).filter(id => id && !bildURL.has(id)))];
+    const fehlend = [...new Set([...akt().items.flatMap(i => [i.bild, i.fotoBild]), ...umzugBilder(akt())].filter(id => id && !bildURL.has(id)))];
     let neu = false;
     for (const id of fehlend) {
       let d = await IDB.get(id);
@@ -1260,9 +1261,9 @@
   const mehrzeilig = t => esc(t).replace(/\n/g, '<br>');
   function umzugSeite() {
     const u = akt().umzug || {};
-    const voll = o => o && UMZUG_FELDER.some(([k]) => (o[k] || '').trim());
+    const voll = o => o && (o.bild || UMZUG_FELDER.some(([k]) => (o[k] || '').trim()));
     if (!voll(u.von) && !voll(u.nach) && !(u.termin || '').trim() && !(u.hinweis || '').trim() && !(u.extra || '').trim()) return '';
-    const karte = (titel, o, klasse) => `<div class="umzug-karte ${klasse}"><h2>${titel}</h2><dl>${UMZUG_FELDER.filter(([k]) => (o?.[k] || '').trim()).map(([k, l]) => `<dt>${l}</dt><dd>${mehrzeilig(o[k].trim())}</dd>`).join('')}</dl></div>`;
+    const karte = (titel, o, klasse) => `<div class="umzug-karte ${klasse}"><h2>${titel}</h2><dl>${UMZUG_FELDER.filter(([k]) => (o?.[k] || '').trim()).map(([k, l]) => `<dt>${l}</dt><dd>${mehrzeilig(o[k].trim())}</dd>`).join('')}</dl>${o?.bild && bildURL.get(o.bild) ? `<img class="umzug-bild" src="${bildURL.get(o.bild)}" alt="">` : ''}</div>`;
     return `<section class="seite umzug-seite"><h1>Infos für das Umzugsunternehmen${u.termin ? ` <small>Umzugstermin: ${esc(u.termin)}</small>` : ''}</h1>
       <div class="umzug-reihe">${karte('Auszug – hier wird geladen', u.von, 'von')}<div class="umzug-pfeil">➜</div>${karte('Einzug – hier wird ausgeladen', u.nach, 'nach')}</div>
       ${(u.extra || '').trim() ? `<div class="umzug-extra"><h2>Außerdem mitnehmen – groß oder schwer</h2><ul>${u.extra.split('\n').map(z => z.replace(/^[-•·*]\s*/, '').trim()).filter(Boolean).map(z => `<li>${esc(z)}</li>`).join('')}</ul></div>` : ''}
@@ -1271,7 +1272,8 @@
   }
   function umzugDialog() {
     const u = akt().umzug || {};
-    const feldBlock = (seite, titel) => `<h4>${titel}</h4>` + UMZUG_FELDER.map(([k, l]) => feld(l, `<textarea id="u-${seite}-${k}" rows="${k === 'adresse' || k === 'etage' || k === 'groesse' ? 1 : 2}">${esc(u[seite]?.[k] || '')}</textarea>`)).join('');
+    const feldBlock = (seite, titel) => `<h4>${titel}</h4>` + UMZUG_FELDER.map(([k, l]) => feld(l, `<textarea id="u-${seite}-${k}" rows="${k === 'adresse' || k === 'etage' || k === 'groesse' ? 1 : 2}">${esc(u[seite]?.[k] || '')}</textarea>`)).join('')
+      + feld('Bild (Karte, Weg, Eingang)', `${u[seite]?.bild && bildURL.get(u[seite].bild) ? `<img src="${bildURL.get(u[seite].bild)}" style="max-width:100%;max-height:140px;border-radius:6px;display:block;margin-bottom:4px"><label class="check"><input type="checkbox" id="u-${seite}-bildweg"> Bild entfernen</label>` : ''}<input type="file" accept="image/*" id="u-${seite}-bild">`);
     dialog(`<h3>Umzugsinfos für das Unternehmen</h3>
       <p class="hinweis">Erscheint als erste Seite in Druckansicht und PDF. Wird nur in deinem Plan gespeichert, nicht öffentlich.</p>
       ${feld('Umzugstermin', `<input id="u-termin" value="${esc(u.termin || '')}" placeholder="z. B. Sa, 9. Januar, ab 8 Uhr">`)}
@@ -1279,11 +1281,19 @@
       ${feld('Außerdem mitnehmen (groß/schwer, je Zeile ein Teil)', `<textarea id="u-extra" rows="5">${esc(u.extra || '')}</textarea>`)}
       ${feld('Allgemeine Hinweise', `<textarea id="u-hinweis" rows="2">${esc(u.hinweis || '')}</textarea>`)}
       <div class="knoepfe"><button data-u="ok" class="primaer">Speichern</button><button data-zu>Abbrechen</button></div>`, true);
-    $('#dlg').querySelector('[data-u="ok"]').onclick = () => {
+    $('#dlg').querySelector('[data-u="ok"]').onclick = async () => {
       const w = id => ($('#' + id)?.value || '').trim();
       const neu = { termin: w('u-termin'), hinweis: w('u-hinweis'), extra: w('u-extra') };
-      ['von', 'nach'].forEach(sd => { neu[sd] = {}; UMZUG_FELDER.forEach(([k]) => { neu[sd][k] = w(`u-${sd}-${k}`); }); });
-      akt().umzug = neu; aenderung(); dialogZu(); druckAnsicht();
+      const neueBilder = [];
+      for (const sd of ['von', 'nach']) {
+        neu[sd] = {}; UMZUG_FELDER.forEach(([k]) => { neu[sd][k] = w(`u-${sd}-${k}`); });
+        const alt = u[sd]?.bild, datei = $(`#u-${sd}-bild`)?.files?.[0];
+        if (datei) {
+          try { const b = await bildVerkleinern(datei); const id = uid(); bildRegistrieren(id, b.url); await IDB.put(id, b.url); neu[sd].bild = id; neueBilder.push(id); }
+          catch (e) { meldung('Bild konnte nicht gespeichert werden.', true); if (alt) neu[sd].bild = alt; }
+        } else if (alt && !$(`#u-${sd}-bildweg`)?.checked) neu[sd].bild = alt;
+      }
+      akt().umzug = neu; aenderung(); neueBilder.forEach(bildHochladen); dialogZu(); druckAnsicht();
     };
   }
   function druckAnsicht() {
@@ -1484,7 +1494,7 @@
         }
         s.stand = Math.max(Date.now(), (s.stand || 0) + 1); s.basis = s.stand; speichernLokal();
         await window.Cloud.setupSpeichern(s);
-        s.items.forEach(i => [i.bild, i.fotoBild].forEach(b => b && bildHochladen(b)));
+        s.items.forEach(i => [i.bild, i.fotoBild].forEach(b => b && bildHochladen(b))); umzugBilder(s).forEach(bildHochladen);
       }
       cloudStatus('ok');
     } catch (e) { console.warn(e); ids.forEach(i => wartend.add(i)); cloudStatus('fehler'); }
@@ -1531,7 +1541,7 @@
       else setupListe();
       if (wartend.size) { clearTimeout(cloudT); cloudT = setTimeout(cloudJetzt, 300); }
       bilderLaden();
-      Object.values(daten.setups).forEach(s => s.items.forEach(i => [i.bild, i.fotoBild].forEach(b => b && bildHochladen(b))));
+      Object.values(daten.setups).forEach(s => { s.items.forEach(i => [i.bild, i.fotoBild].forEach(b => b && bildHochladen(b))); umzugBilder(s).forEach(bildHochladen); });
       cloudStatus('ok');
     } catch (e) {
       console.warn(e);
