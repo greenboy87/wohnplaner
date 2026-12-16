@@ -219,3 +219,6 @@ button.schalter.an::before { background: #2e9e5b radial-gradient(circle at 18.5p
 .umzug-pfeil { align-self: center; font-size: 34px; color: #1f2a44; }
 .umzug-hinweis { margin-top: 16px; padding: 10px 14px; background: #fff6d6; border-radius: 10px; font-size: 15px; }
 .dlg-box h4 { margin: 14px 0 4px; }
+.umzug-extra { margin-top: 16px; border: 2px solid #b5651d; border-radius: 12px; padding: 12px 18px; }
+.umzug-extra h2 { margin: 0 0 8px; font-size: 18px; color: #b5651d; }
+.umzug-extra ul { margin: 0; padding-left: 20px; columns: 2; column-gap: 30px; font-size: 16px; line-height: 1.55; }
