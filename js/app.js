@@ -1335,7 +1335,8 @@
           if (inPoly(gx, gy, b.poly)) { const d = Math.hypot(gx - cx, gy - cy); if (!best || d < best[2]) best = [gx, gy, d]; }
         if (best) [cx, cy] = best; }
       const t = `x="${cx}" y="${cy}" font-size="${fs}" text-anchor="middle" dominant-baseline="central"`;
-      return `<text ${t} class="lbl halo fett">${esc(b.name)}</text><text ${t} class="lbl fett" fill="#2a2a2a">${esc(b.name)}</text>`;
+      const bw = b.name.length * fs * .62 + fs * .9, bh = fs * 1.45;
+      return `<rect x="${cx - bw / 2}" y="${cy - bh / 2}" width="${bw}" height="${bh}" rx="${fs * .35}" fill="#fff" fill-opacity=".9" stroke="#1f2a44" stroke-opacity=".35" stroke-width="1.5"/><text ${t} class="lbl fett" fill="#1f2a44">${esc(b.name)}</text>`;
     }).join('');
     const plan = (box, inhalt) => {
       const [x0, y0, x1, y1] = box;
