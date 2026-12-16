@@ -1297,6 +1297,16 @@
       akt().umzug = neu; aenderung(); neueBilder.forEach(bildHochladen); dialogZu(); druckAnsicht();
     };
   }
+  // Infoseite auf genau eine A4-Seite bringen: bei zu viel Inhalt Schrift und Bilder stufenweise verkleinern
+  async function umzugEinpassen() {
+    const sec = $('#druck .umzug-seite'); if (!sec) return;
+    await Promise.all([...sec.querySelectorAll('img')].map(i => i.decode ? i.decode().catch(() => {}) : null));
+    const alt = (sec.getAttribute('style') || '').replace(/;?--uf:[^;]*/g, '');
+    sec.style.cssText = alt + ';width:297mm;height:210mm;max-width:none;min-height:0;overflow:hidden';
+    let f = 1; sec.style.setProperty('--uf', f);
+    while (sec.scrollHeight > sec.clientHeight + 1 && f > 0.5) { f = Math.round((f - 0.04) * 100) / 100; sec.style.setProperty('--uf', f); }
+    sec.setAttribute('style', alt + `;--uf:${f}`);
+  }
   function druckAnsicht() {
     const vorher = { auswahl, raumAuswahl, konfl: konflikte };
     auswahl = null; raumAuswahl = null; konflikte = { items: new Set(), zonen: new Set() };
@@ -1386,6 +1396,7 @@
     }
     auswahl = vorher.auswahl; raumAuswahl = vorher.raumAuswahl; konflikte = vorher.konfl; zeichneBau();
     const d = $('#druck'); d.innerHTML = html; d.hidden = false; document.body.classList.add('druck-offen');
+    umzugEinpassen();
   }
   $('#b-druck').addEventListener('click', druckAnsicht);
   $('#druck').addEventListener('click', e => {
@@ -1403,6 +1414,7 @@
   });
   async function pdfSpeichern(knopf) {
     if (knopf.disabled) return;
+    await umzugEinpassen();
     const text = knopf.textContent; knopf.disabled = true;
     const stand = t => { knopf.textContent = t; };
     try {

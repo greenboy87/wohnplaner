@@ -209,19 +209,20 @@ button.schalter.an::before { background: #2e9e5b radial-gradient(circle at 18.5p
 
 /* Umzugsinfos-Seite */
 .umzug-reihe { display: flex; align-items: stretch; gap: 14px; margin-top: 10px; }
-.umzug-karte { flex: 1; border: 2px solid #1f2a44; border-radius: 12px; padding: 14px 18px; }
+.umzug-karte { flex: 1; border: 2px solid #1f2a44; border-radius: 12px; padding: calc(14px * var(--uf, 1)) 18px; }
 .umzug-karte.nach { border-color: #2e7d4f; }
-.umzug-karte h2 { margin: 0 0 10px; font-size: 18px; color: #1f2a44; }
+.umzug-karte h2 { margin: 0 0 calc(10px * var(--uf, 1)); font-size: calc(18px * var(--uf, 1)); color: #1f2a44; }
 .umzug-karte.nach h2 { color: #2e7d4f; }
-.umzug-karte dl { margin: 0; display: grid; grid-template-columns: max-content 1fr; gap: 8px 14px; }
-.umzug-karte dt { font-weight: 650; color: #555; font-size: 13px; padding-top: 2px; }
-.umzug-karte dd { margin: 0; font-size: 16px; line-height: 1.4; }
+.umzug-karte dl { margin: 0; display: grid; grid-template-columns: max-content 1fr; gap: calc(8px * var(--uf, 1)) 14px; }
+.umzug-karte dt { font-weight: 650; color: #555; font-size: calc(13px * var(--uf, 1)); padding-top: 2px; }
+.umzug-karte dd { margin: 0; font-size: calc(16px * var(--uf, 1)); line-height: 1.35; }
 .umzug-pfeil { align-self: center; font-size: 34px; color: #1f2a44; }
-.umzug-hinweis { margin-top: 16px; padding: 10px 14px; background: #fff6d6; border-radius: 10px; font-size: 15px; }
+.umzug-hinweis { margin-top: calc(12px * var(--uf, 1)); padding: calc(8px * var(--uf, 1)) 14px; background: #fff6d6; border-radius: 10px; font-size: calc(15px * var(--uf, 1)); }
 .dlg-box h4 { margin: 14px 0 4px; }
-.umzug-extra { margin-top: 16px; border: 2px solid #b5651d; border-radius: 12px; padding: 12px 18px; }
-.umzug-extra h2 { margin: 0 0 8px; font-size: 18px; color: #b5651d; }
-.umzug-extra ul { margin: 0; padding-left: 20px; columns: 2; column-gap: 30px; font-size: 16px; line-height: 1.55; }
+.umzug-extra { margin-top: calc(12px * var(--uf, 1)); border: 2px solid #b5651d; border-radius: 12px; padding: calc(10px * var(--uf, 1)) 18px; }
+.umzug-extra h2 { margin: 0 0 calc(6px * var(--uf, 1)); font-size: calc(18px * var(--uf, 1)); color: #b5651d; }
+.umzug-extra ul { margin: 0; padding-left: 20px; columns: 2; column-gap: 30px; font-size: calc(16px * var(--uf, 1)); line-height: 1.45; }
 .umzug-karte { display: flex; flex-direction: column; }
-.umzug-bild { display: block; margin-top: 12px; max-width: 100%; max-height: 62mm; object-fit: contain; border-radius: 8px; align-self: center; }
-.umzug-ziel { margin: -2px 0 8px; font-size: 16px; font-weight: 650; color: #1f2a44; }
+.umzug-bild { display: block; margin-top: calc(10px * var(--uf, 1)); max-width: 100%; max-height: calc(58mm * var(--uf, 1) * var(--uf, 1)); object-fit: contain; border-radius: 8px; align-self: center; }
+.umzug-ziel { margin: -2px 0 calc(6px * var(--uf, 1)); font-size: calc(16px * var(--uf, 1)); font-weight: 650; color: #1f2a44; }
+.umzug-seite h1 { margin-bottom: 4px; }
