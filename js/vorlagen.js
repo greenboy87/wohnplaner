@@ -710,6 +710,7 @@
       ['Drahtstuhl', 'drahtstuhl', 44, 47, '#a9afb6', 0],
       ['Küchenzeile 270', 'kueche', 270, 60, '#f1f1ef', 120],
       ['Kühlschrank', 'geraet', 60, 65, '#e3e5e8', 90],
+      ['Bauknecht SBS C90 BL Side-by-Side (schwarz)', 'kuehlFD', 91, 67, '#232425', 90, { hoehe: 177, link: 'https://www.bauknecht.de/bauknecht-side-by-side-amerikanischer-kuehlschrank-farbe-schwarz-sbs-c90-bl-859991723120/p', notiz: 'Bauknecht SBS C90 BL (Side-by-Side, schwarz): 91 B × 67 T × 177 H cm. Zwei Türen nebeneinander. Freifläche vorne = Platz zum Öffnen der Türen.' }],
       ['Haier HCW99F18DHMB French Door', 'kuehlFD', 90.5, 73.8, '#232425', 90, { hoehe: 182.5, link: 'https://www.mediamarkt.de/de/product/_haier-hcw-99-f-18-dhmb-3034427.html', notiz: 'Haier HCW99F18DHMB (French Door, schwarz): 905 B × 738 T × 1.825 H mm. Zwei Türen oben, zwei Schubladen unten. Freifläche vorne = Platz zum Öffnen der Türen und Schubladen.', foto: 'https://assets.mmsrg.com/isr/166325/c1/-/ASSET_MMS_177471500/fee_786_587_png' }],
       ['Herd', 'herd', 60, 60, '#2a2a2a', 90],
       ['Spülmaschine', 'geraet', 60, 60, '#d9dcdf', 90],
