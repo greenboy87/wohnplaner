@@ -314,6 +314,38 @@
     }
     return poly.some(([x, y]) => !raumBei(x, y) && !G.extra.some(e => (e.art === 'terrasse' || e.art === 'keller') && inPoly(x, y, e.poly)));
   }
+  // Türschwenk am Kühlschrank: Türbreiten von links nach rechts (von vorne gesehen), max. 135°.
+  // Jede Tür geht so weit auf, bis sie mit Griff an Wand oder Möbel stößt.
+  function geraeteTueren(it) {
+    if (it.zeichnung !== 'kuehlFD') return [];
+    const anteil = /side.by.side/i.test(it.name) ? .44 : .5;
+    const hinten = akt().items.filter(o => o.id !== it.id && (o.ebene || 'moebel') === 'moebel' && o.zeichnung !== 'mass' && zeigen(o)).flatMap(itemPolys);
+    const r = rad(it.rot || 0), welt = ([x, y]) => {
+      if (it.spiegel) x = -x;
+      return [it.x + x * Math.cos(r) - y * Math.sin(r), it.y + x * Math.sin(r) + y * Math.cos(r)];
+    };
+    return [[-1, anteil], [1, 1 - anteil]].map(([seite, a]) => {
+      const L = it.w * a, D = 6;
+      // u = entlang der Tür ab Scharnier, v = nach außen (Griffseite)
+      const punkt = (grad, u, v) => {
+        const g = rad(grad), dx = -Math.cos(g), dy = Math.sin(g);
+        return welt([seite * (it.w / 2 + dx * u + dy * v), it.h / 2 + dy * u - dx * v]);
+      };
+      const blatt = g => [punkt(g, 0, 0), punkt(g, L, 0), punkt(g, L, -D), punkt(g, 0, -D)];
+      const griff = g => [punkt(g, L - 7, 0), punkt(g, L - 3, 0), punkt(g, L - 3, 4), punkt(g, L - 7, 4)];
+      const stoesst = g => [blatt(g), griff(g)].some(q => wandKonflikt(q) || hinten.some(o => satUeberlappt(q, o)));
+      let grad = 0;
+      while (grad < 135 && !stoesst(grad + 1)) grad++;
+      const bogen = []; for (let g = 0; g <= grad; g += 3) bogen.push(punkt(g, L, 0)); bogen.push(punkt(grad, L, 0));
+      return { grad, blatt: blatt(grad), griff: griff(grad), bogen, scharnier: punkt(0, 0, 0), schild: punkt(grad / 2, L * .6, 0) };
+    });
+  }
+  function geraeteTuerenSVG(it) {
+    return geraeteTueren(it).map(t => {
+      const f = t.grad >= 90 ? '#c9752b' : '#c0392b';
+      return `<g pointer-events="none"><polygon points="${[t.scharnier, ...t.bogen].join(' ')}" fill="${f}" fill-opacity=".10"/><polyline points="${t.bogen.join(' ')}" fill="none" stroke="${f}" stroke-width="1.2" stroke-dasharray="4 3" vector-effect="non-scaling-stroke"/><polygon points="${t.blatt.join(' ')}" fill="${f}" fill-opacity=".75" stroke="${f}" stroke-width="1" vector-effect="non-scaling-stroke"/><polygon points="${t.griff.join(' ')}" fill="${f}"/></g>` + textLabel(t.schild[0], t.schild[1], t.grad + '°', px(10), f, 0, true);
+    }).join('');
+  }
   let konflikte = { items: new Set(), zonen: new Set() };
   function pruefen() {
     konflikte = { items: new Set(), zonen: new Set() };
@@ -540,6 +572,7 @@
       z += `<polygon points="${p.join(' ')}" fill="${w ? 'rgba(240,150,30,.18)' : 'rgba(80,160,90,.10)'}" stroke="${w ? '#e08a1e' : '#5aa06a'}" stroke-dasharray="5 4" stroke-width="1" vector-effect="non-scaling-stroke"/>`;
     });
     L.zonen.innerHTML = z; z = '';
+    if (ansicht.tueren) z += items.map(geraeteTuerenSVG).join('');
     // Möbelmaße (aufrecht)
     if (ansicht.moebelmasse) items.forEach(i => {
       if (i.zeichnung === 'text' || i.zeichnung === 'notiz') return;
